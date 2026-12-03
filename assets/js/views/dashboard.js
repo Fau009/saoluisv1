@@ -119,6 +119,14 @@
       if (b.dataBatismo && b.dataBatismo >= HOJE) out.push({ e: { titulo: "Batismo de " + b.crianca, data: b.dataBatismo, ini: "" }, motivo: papel, tag: "Batismo", cor: "#2a5b9a" });
       if (b.curso && b.curso >= HOJE) out.push({ e: { titulo: "Curso de Batismo", data: b.curso, ini: "" }, motivo: "Preparação — " + b.crianca.split(" ")[0], tag: "Batismo", cor: "#2a5b9a" });
     });
+    DB.reservas.forEach(r => {
+      if (!r.pastoral || r.data < HOJE || r.status === "recusada" || r.status === "cancelada") return;
+      const p = DB.pastorais.find(x => x.id === r.pastoral);
+      if (p && (p.coordGeral === uid || Object.values(p.coords || {}).includes(uid) || (p.membros || []).includes(uid))) {
+        const am = DB.ambientes.find(a => a.id === r.am);
+        out.push({ e: { titulo: r.finalidade, data: r.data, ini: r.ini }, motivo: "Reserva: " + (am ? am.nome : ""), tag: "Reserva", cor: "#2f7d53" });
+      }
+    });
     return out.sort((a, b) => (a.e.data + a.e.ini).localeCompare(b.e.data + b.e.ini));
   }
   const meus = compromissosDe(App.userId);

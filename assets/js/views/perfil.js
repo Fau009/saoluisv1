@@ -76,6 +76,9 @@
           <div class="grow"><div class="t">${a.papel || "Membro"}</div><div class="s">${p ? p.nome : "Atividade geral"}</div></div></div>`;
       }).join("") : "<div class='empty'>Nenhuma atividade cadastrada.</div>";
       const comHTML = (u.comunidades || []).length ? (u.comunidades || []).map(c => `<span class="badge" style="background:${unidade(c).cor}1a;color:${unidade(c).cor}">${unidade(c).curto}</span>`).join(" ") : "<span class='tiny muted-3'>Nenhuma comunidade</span>";
+      const afilhados = (DB.batismos || []).filter(b => (b.padrinhos || []).includes(u.id));
+      const afiHTML = afilhados.length ? afilhados.map(b => `<div class="item"><div class="ii" style="background:#e5eefa;color:#2a5b9a">${ic("drop")}</div>
+        <div class="grow"><div class="t">${b.crianca}</div><div class="s">${unidade(b.u).curto} · ${b.dataBatismo ? "batizado em " + fmtData(b.dataBatismo) : (b.status === "confirmado" ? "batismo confirmado" : "em preparação")}</div></div></div>`).join("") : "";
 
       el.innerHTML = `
         <div class="card" style="margin-bottom:16px"><div class="card-b">
@@ -100,6 +103,7 @@
               </div>
               <div class="small muted" style="margin-top:12px">Estado civil: <strong>${sacr.estadoCivil || "—"}</strong></div>
             </div></div>
+            ${afilhados.length ? `<div class="card"><div class="card-h"><h3>Afilhados</h3><span class="badge azul">${afilhados.length}</span></div><div class="card-b">${afiHTML}</div></div>` : ""}
           </div>
         </div>`;
       el.querySelector("#edit").onclick = () => window.formUsuario(u, false, () => { rerender(); });

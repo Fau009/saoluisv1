@@ -75,8 +75,8 @@
         </div>
         <div class="row wrap" style="gap:6px;margin:12px 0">${chips}</div>
         ${padrinhoSemBat(b) ? `<div class="aviso urgente" style="margin:0 0 10px"><div class="small">${ic("alert","")} Há padrinho(s) sem Batismo registrado.</div></div>` : ""}
-        <div class="small muted"><strong>Pais:</strong> ${(b.pais || []).map(nome).join(", ") || "—"}</div>
-        <div class="small muted"><strong>Padrinhos:</strong> ${(b.padrinhos || []).map(nome).join(", ") || "—"}</div>
+        <div class="small muted"><strong>Pais:</strong> ${(b.pais || []).map(uname).join(", ") || "—"}</div>
+        <div class="small muted"><strong>Padrinhos:</strong> ${(b.padrinhos || []).map(uname).join(", ") || "—"}</div>
         <div class="spread" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">
           <div class="tiny muted-3">Curso: ${b.curso ? fmtData(b.curso) : "a agendar"} · Batismo: ${b.dataBatismo ? fmtData(b.dataBatismo) : "a definir"}</div>
           <button class="btn ghost small" data-g="${b.id}">${canGerir ? ic("edit") + " Gerir" : ic("eye") + " Ver"}</button>

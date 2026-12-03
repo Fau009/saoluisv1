@@ -44,7 +44,7 @@
           </div>
           <div class="spread" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
             <div class="row small muted-3" style="gap:14px">
-              <span>${ic("user", "")} ${nome(a.autor)}</span>
+              <span>${ic("user", "")} ${uname(a.autor)}</span>
               <span>${ic("calendar", "")} Publicado ${fmtData(a.publicado)}</span>
               <span>${ic("clock", "")} Expira ${fmtData(a.expira)}</span>
               ${leituraInfo}

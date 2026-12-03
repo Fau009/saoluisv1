@@ -72,6 +72,8 @@
   }
 
   const podeParticipacao = () => can("editar", "calendario") || ["admin_plataforma", "admin_paroquial", "paroco", "coord_comunidade", "coord_pastoral"].includes(App.role);
+  const podeCancelar = (e) => can("excluir", "calendario") || e.por === App.userId || window.paroLevel() || App.role === "coord_comunidade" ||
+    (e.participacoes || []).some(pid => { const p = DB.pastorais.find(x => x.id === pid); return p && (p.coordGeral === App.userId || Object.values(p.coords || {}).includes(App.userId)); });
 
   function detalhe(id) {
     const e = DB.eventos.find(x => x.id === id); const t = META.TIPO_EVENTO[e.tipo] || { label: e.tipo, cor: "#888" };
@@ -79,9 +81,14 @@
     // escala (missa)
     let escalaHTML = "";
     if (e.tipo === "missa" && e.escala && Object.keys(e.escala).length) {
+      const itens = window.escalaItens(e);
       escalaHTML = `<h4 style="font-size:13px;margin:14px 0 6px;color:var(--ink-2)">Escala litúrgica</h4>` +
-        (DB.missaFuncoes || []).filter(f => (e.escala[f.id] || []).length).map(f =>
-          `<div class="mb-row"><span class="grow"><strong>${f.nome}</strong></span><span class="small">${(e.escala[f.id] || []).map(nome).join(", ")}</span></div>`).join("");
+        (DB.missaFuncoes || []).filter(f => (e.escala[f.id] || []).length).map(f => {
+          const its = itens.filter(x => x.fid === f.id);
+          if (f.ordenada && its.length > 1)
+            return its.map(x => `<div class="mb-row"><span class="grow"><strong>${x.label}</strong></span><span class="small">${uname(x.uid)}</span></div>`).join("");
+          return `<div class="mb-row"><span class="grow"><strong>${f.nome}</strong></span><span class="small">${its.map(x => uname(x.uid)).join(", ")}</span></div>`;
+        }).join("");
     }
     // participações (pastorais associadas)
     let partHTML = "";
@@ -89,7 +96,7 @@
       partHTML = `<h4 style="font-size:13px;margin:14px 0 6px;color:var(--ink-2)">Participação de grupos</h4>
         <div class="row wrap" style="gap:6px">${e.participacoes.map(pid => { const p = DB.pastorais.find(x => x.id === pid); return `<span class="badge gold">${ic("users","")} ${p ? p.nome : pid}</span>`; }).join("")}</div>`;
     }
-    const foot = `${podeParticipacao() ? `<button class="btn ghost" data-part>${ic("users")} Registrar participação</button>` : ""}${can("excluir", "calendario") ? `<button class="btn danger" data-del>Excluir</button>` : ""}`;
+    const foot = `${podeParticipacao() ? `<button class="btn ghost" data-part>${ic("users")} Registrar participação</button>` : ""}${podeCancelar(e) ? `<button class="btn danger" data-del>Cancelar/Excluir</button>` : ""}`;
     openModal(e.titulo, `
       <div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge" style="background:${t.cor}1a;color:${t.cor}">${t.label}</span>${us}</div>
       <div class="stack" style="gap:10px">
@@ -100,7 +107,9 @@
       </div>${escalaHTML}${partHTML}`, foot);
     const m = document.getElementById("modal");
     const dl = m.querySelector("[data-del]");
-    if (dl) dl.onclick = () => { DB.eventos = DB.eventos.filter(x => x.id !== id); Store.save(); logAudit("Excluiu evento", e.titulo); toast("Evento removido.", "ok"); closeModal(); render(); };
+    if (dl) dl.onclick = () => confirmar("Cancelar evento", "Deseja cancelar/excluir “" + e.titulo + "”? Isto libera o horário do ambiente, se houver.", () => {
+      DB.eventos = DB.eventos.filter(x => x.id !== id); Store.save(); logAudit("Cancelou evento", e.titulo); toast("Evento cancelado.", "ok"); closeModal(); render();
+    }, "Cancelar evento");
     const pb = m.querySelector("[data-part]");
     if (pb) pb.onclick = () => participacao(e);
   }
@@ -132,29 +141,47 @@
 
   function form() {
     const us = App.unidadeId === "all" ? DB.unidades : DB.unidades.filter(u => u.id === App.unidadeId);
+    const ambs = DB.ambientes.filter(a => (App.unidadeId === "all" || a.u === App.unidadeId) && a.status === "ativo");
+    const pats = DB.pastorais.filter(p => App.unidadeId === "all" || (p.comunidades || []).includes(App.unidadeId));
     const body = `
-      <label class="field"><span>Título</span><input id="f-t" placeholder="Ex.: Missa de formatura" /></label>
+      <label class="field"><span>Título</span><input id="f-t" placeholder="Ex.: Reunião do grupo de jovens" /></label>
       <div class="grid-2">
         <label class="field"><span>Tipo</span><select id="f-tipo">${Object.keys(META.TIPO_EVENTO).map(k => `<option value="${k}">${META.TIPO_EVENTO[k].label}</option>`).join("")}</select></label>
         <label class="field"><span>Data</span><input type="date" id="f-d" value="${ano}-${pad(mes + 1)}-${pad(Math.min(hoje.getDate(), new Date(ano, mes + 1, 0).getDate()))}" /></label>
       </div>
       <div class="grid-2">
         <label class="field"><span>Início</span><input type="time" id="f-i" value="19:00" /></label>
-        <label class="field"><span>Término (opcional)</span><input type="time" id="f-f" /></label>
+        <label class="field"><span>Término</span><input type="time" id="f-f" value="21:00" /></label>
       </div>
-      <label class="field"><span>Local</span><input id="f-l" placeholder="Opcional" /></label>
+      <label class="field"><span>Local</span><select id="f-amb"><option value="">— Digitar manualmente —</option>${ambs.map(a => `<option value="${a.id}">${a.nome} (${unidade(a.u).curto})</option>`).join("")}</select></label>
+      <label class="field" id="loc-man"><span>Local (texto)</span><input id="f-l" placeholder="Ex.: Pátio da matriz" /></label>
+      <label class="field"><span>Grupo/pastoral responsável (opcional)</span><select id="f-grp"><option value="">Nenhum</option>${pats.map(p => `<option value="${p.id}">${p.nome}</option>`).join("")}</select></label>
+      <p class="tiny muted-3">Se escolher um ambiente, o horário é verificado contra a agenda dele (reservas pendentes também bloqueiam). O grupo responsável vê o compromisso no painel dos membros.</p>
       <label class="field"><span>Unidades</span></label>
-      <div class="checks">${us.map(u => `<label><input type="checkbox" value="${u.id}" ${(App.unidadeId === u.id) ? "checked" : ""}> ${u.nome}</label>`).join("")}</div>`;
-    openModal("Novo evento", body, `<button class="btn ghost" data-x>Cancelar</button><button class="btn" data-s>Adicionar</button>`);
+      <div class="checks">${us.map(u => `<label><input type="checkbox" value="${u.id}" ${(App.unidadeId === u.id) ? "checked" : ""}> ${u.nome}</label>`).join("")}</div>
+      <div id="f-warn"></div>`;
+    openModal("Novo evento", body, `<button class="btn ghost" data-x>Cancelar</button><button class="btn" data-s>Adicionar</button>`, true);
     const m = document.getElementById("modal");
+    const ambSel = m.querySelector("#f-amb"), locMan = m.querySelector("#loc-man");
+    const toggleLoc = () => { locMan.style.display = ambSel.value ? "none" : ""; };
+    ambSel.onchange = toggleLoc; toggleLoc();
     m.querySelector("[data-x]").onclick = closeModal;
     m.querySelector("[data-s]").onclick = () => {
       const t = m.querySelector("#f-t").value.trim();
       const us2 = [...m.querySelectorAll(".checks input:checked")].map(i => i.value);
       if (!t) return toast("Informe o título.", "err");
       if (!us2.length) return toast("Selecione ao menos uma unidade.", "err");
+      const data = m.querySelector("#f-d").value, ini = m.querySelector("#f-i").value, fim = m.querySelector("#f-f").value;
+      const ambId = ambSel.value;
+      let local = ambId ? (DB.ambientes.find(a => a.id === ambId) || {}).nome : m.querySelector("#f-l").value.trim();
+      if (ambId && fim && fim <= ini) return toast("O término deve ser após o início.", "err");
+      if (ambId && fim) {
+        const c = window.conflitoAmbiente(ambId, data, ini, fim);
+        if (c) { m.querySelector("#f-warn").innerHTML = `<div class="aviso urgente"><div class="tt">Conflito de horário</div><div class="small">O ambiente já tem “${c.label}” (${c.ini}–${c.fim})${c.status === "pendente" ? " — reserva pendente" : ""} nesta data.</div></div>`; return; }
+      }
+      const grp = m.querySelector("#f-grp").value;
       DB.eventos.push({ id: Store.id("ev"), us: us2, tipo: m.querySelector("#f-tipo").value, titulo: t,
-        data: m.querySelector("#f-d").value, ini: m.querySelector("#f-i").value, fim: m.querySelector("#f-f").value, local: m.querySelector("#f-l").value.trim(), desc: "" });
+        data, ini, fim, local, ambiente: ambId || null, desc: "", por: App.userId, participacoes: grp ? [grp] : [] });
       Store.save(); logAudit("Criou evento", t); toast("Evento adicionado.", "ok"); closeModal(); render();
     };
   }

@@ -3,7 +3,7 @@
    Tudo roda no navegador — nenhuma informação sai do dispositivo.
    ============================================================ */
 (function () {
-  const KEY = "saoluis_db_v6";
+  const KEY = "saoluis_db_v7";
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -203,7 +203,8 @@
     batizado:{ label:"Batizado", cor:"#2a5b9a" }, casamento:{ label:"Casamento", cor:"#8a2d3b" },
     catequese:{ label:"Catequese", cor:"#2f7d53" }, reuniao:{ label:"Reunião", cor:"#9a6b12" },
     evento:{ label:"Evento", cor:"#c2a14c" }, festa:{ label:"Festa", cor:"#d67326" },
-    retiro:{ label:"Retiro", cor:"#4a7c8a" }, formacao:{ label:"Formação", cor:"#5a6b2f" }
+    retiro:{ label:"Retiro", cor:"#4a7c8a" }, formacao:{ label:"Formação", cor:"#5a6b2f" },
+    limpeza:{ label:"Limpeza/Manutenção", cor:"#6b7280" }
   };
 
   // ---------------- Pastorais ----------------
@@ -276,12 +277,14 @@
 
   // ---------------- Missas: funções da escala ----------------
   // define: quem define as pessoas desta função (perfil responsável)
+  // mult: aceita vários nomes · ordenada: rotula 1ª/2ª (usa 'sing' no singular)
   const MISSA_FUNCOES = [
     { id:"f_cel", nome:"Celebrante", define:"coord_liturgia", mult:false },
-    { id:"f_mus", nome:"Música", define:"coord_liturgia", mult:true },
-    { id:"f_leit", nome:"Leituras", define:"coord_liturgia", mult:true },
-    { id:"f_prec", nome:"Preces", define:"coord_liturgia", mult:true },
     { id:"f_com", nome:"Comentarista", define:"coord_liturgia", mult:false },
+    { id:"f_salmo", nome:"Salmo", define:"coord_liturgia", mult:false },
+    { id:"f_leit", nome:"Leituras", define:"coord_liturgia", mult:true, ordenada:true, sing:"Leitura" },
+    { id:"f_prec", nome:"Preces", define:"coord_liturgia", mult:true, ordenada:true, sing:"Prece" },
+    { id:"f_mus", nome:"Música", define:"coord_liturgia", mult:true },
     { id:"f_coro", nome:"Coroinhas", define:"coord_liturgia", mult:true }
   ];
 

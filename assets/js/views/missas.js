@@ -1,13 +1,11 @@
-/* Missas & Escalas — escala litúrgica por missa (Celebrante, Música, Leituras, Preces, Comentarista, Coroinhas). */
+/* Missas & Escalas — escala com busca de usuários, leituras/preces ordenadas e Salmo. */
 (window.Views = window.Views || {}).missas = function (el) {
   window.setTitle("Missas & Escalas", "Escala litúrgica das celebrações");
   const HOJE = new Date().toISOString().slice(0, 10);
   const pad = n => String(n).padStart(2, "0");
   const funcoes = () => DB.missaFuncoes || [];
-  const funcao = (id) => funcoes().find(f => f.id === id) || { nome: id };
   const podeEscalar = can("editar", "missas");
   const podeConfig = can("admin", "missas");
-
   const igrejaDe = (uid) => (DB.ambientes.find(a => a.u === uid && a.igreja) || {}).nome || "Igreja";
 
   function render() {
@@ -15,9 +13,8 @@
       .sort((a, b) => (a.data + a.ini).localeCompare(b.data + b.ini));
     const cards = lista.map(ev => {
       const esc = ev.escala || {};
-      const cel = (esc.f_cel && esc.f_cel[0]) ? nome(esc.f_cel[0]) : "—";
+      const cel = (esc.f_cel && esc.f_cel[0]) ? uname(esc.f_cel[0]) : "—";
       const preenchidas = funcoes().filter(f => (esc[f.id] || []).length).length;
-      const total = funcoes().length;
       const comu = (ev.us || [])[0];
       return `<div class="card"><div class="card-b">
         <div class="spread" style="align-items:flex-start">
@@ -29,7 +26,7 @@
           <span class="badge" style="background:${unidade(comu).cor}1a;color:${unidade(comu).cor}">${unidade(comu).curto}</span>
         </div>
         <div class="spread" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
-          <div class="small"><span class="muted-3">Celebrante:</span> <strong>${cel}</strong> · <span class="muted-3">escala</span> <strong>${preenchidas}/${total}</strong></div>
+          <div class="small"><span class="muted-3">Celebrante:</span> <strong>${cel}</strong> · <span class="muted-3">escala</span> <strong>${preenchidas}/${funcoes().length}</strong></div>
           <button class="btn ghost small" data-esc="${ev.id}">${podeEscalar ? ic("edit") + " Definir escala" : ic("eye") + " Ver escala"}</button>
         </div>
       </div></div>`;
@@ -44,42 +41,78 @@
         </div>
       </div>
       ${lista.length ? `<div class="grid-cards">${cards}</div>` : "<div class='empty'>" + ic("chalice") + "<p>Nenhuma missa futura nesta unidade.</p></div>"}`;
-
     el.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => escala(b.dataset.esc));
     const c = el.querySelector("#cfg"); if (c) c.onclick = () => config();
     const n = el.querySelector("#nova"); if (n) n.onclick = () => novaMissa();
   }
 
+  // ---------- Editor de escala (busca + chips + ordenação) ----------
   function escala(evId) {
     const ev = DB.eventos.find(x => x.id === evId);
-    ev.escala = ev.escala || {};
+    const draft = {}; (funcoes()).forEach(f => draft[f.id] = [...((ev.escala && ev.escala[f.id]) || [])]);
     const comu = (ev.us || [])[0];
-    const users = DB.usuarios.filter(u => u.ativo);
-    const rows = funcoes().map(f => {
-      const cur = ev.escala[f.id] || [];
-      if (f.mult) {
-        return `<label class="field"><span>${f.nome} <span class="tiny muted-3">· define: ${f.define || "Coord. de Liturgia"}</span></span>
-          <select multiple class="esc" data-f="${f.id}" size="4" ${podeEscalar ? "" : "disabled"}>
-          ${users.map(u => `<option value="${u.id}" ${cur.includes(u.id) ? "selected" : ""}>${u.nome}</option>`).join("")}</select></label>`;
-      }
-      return `<label class="field"><span>${f.nome} <span class="tiny muted-3">· define: ${f.define || "Coord. de Liturgia"}</span></span>
-        <select class="esc" data-f="${f.id}" ${podeEscalar ? "" : "disabled"}><option value="">—</option>
-        ${users.map(u => `<option value="${u.id}" ${cur[0] === u.id ? "selected" : ""}>${u.nome}</option>`).join("")}</select></label>`;
-    }).join("");
+
+    const blocos = funcoes().map(f => `
+      <div class="esc-bloco" data-fb="${f.id}">
+        <div class="spread" style="align-items:baseline"><h4 style="font-size:13px;margin:0;color:var(--ink-2)">${f.nome}</h4>
+          ${f.mult ? `<span class="tiny muted-3">até 20 ${f.ordenada ? "· arraste para ordenar" : ""}</span>` : `<span class="tiny muted-3">um nome</span>`}</div>
+        <div class="esc-chips" data-f="${f.id}"></div>
+        ${podeEscalar ? `<div style="position:relative"><input class="esc-inp" data-f="${f.id}" placeholder="Buscar pessoa…" autocomplete="off" />
+          <div class="esc-res" data-fr="${f.id}"></div></div>` : ""}
+      </div>`).join("");
+
     openModal("Escala — " + ev.titulo, `
       <p class="small muted" style="margin-top:0">${fmtDataLonga(ev.data)} · ${ev.ini} · ${igrejaDe(comu)} (${unidade(comu).curto})</p>
-      <p class="tiny muted-3">Nas funções com vários nomes, segure Ctrl/⌘ para selecionar mais de uma pessoa.</p>
-      ${rows}`,
+      ${blocos}`,
       podeEscalar ? `<button class="btn ghost" data-x>Fechar</button><button class="btn" data-s>Salvar escala</button>` : `<button class="btn ghost" data-x>Fechar</button>`, true);
     const m = document.getElementById("modal");
+
+    const labelDe = (f, i, n) => (f.ordenada && n > 1) ? `${i + 1}ª ${f.sing || f.nome}` : "";
+    function renderChips(fid) {
+      const f = funcoes().find(x => x.id === fid); const arr = draft[fid];
+      const box = m.querySelector(`.esc-chips[data-f="${fid}"]`);
+      box.innerHTML = arr.map((uid, i) => {
+        const lab = labelDe(f, i, arr.length);
+        return `<span class="esc-chip" ${f.ordenada ? 'draggable="true"' : ""} data-uid="${uid}" data-i="${i}">
+          ${lab ? `<span class="esc-lab">${lab}</span>` : ""}${nome(uid)}
+          ${podeEscalar ? `<button data-rm="${uid}" title="Remover">${ic("x")}</button>` : ""}</span>`;
+      }).join("") || `<span class="tiny muted-3">Ninguém definido.</span>`;
+      if (!podeEscalar) return;
+      box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { draft[fid] = draft[fid].filter(x => x !== b.dataset.rm); renderChips(fid); });
+      if (f.ordenada) {
+        let di = null;
+        box.querySelectorAll(".esc-chip").forEach(ch => {
+          ch.addEventListener("dragstart", () => { di = +ch.dataset.i; ch.classList.add("drag"); });
+          ch.addEventListener("dragend", () => ch.classList.remove("drag"));
+          ch.addEventListener("dragover", e => e.preventDefault());
+          ch.addEventListener("drop", e => { e.preventDefault(); const ti = +ch.dataset.i; if (di == null || di === ti) return; const arr2 = draft[fid]; const [mv] = arr2.splice(di, 1); arr2.splice(ti, 0, mv); renderChips(fid); });
+        });
+      }
+    }
+    function wireSearch(fid) {
+      const f = funcoes().find(x => x.id === fid);
+      const inp = m.querySelector(`.esc-inp[data-f="${fid}"]`); const res = m.querySelector(`.esc-res[data-fr="${fid}"]`);
+      if (!inp) return;
+      const close = () => { res.style.display = "none"; res.innerHTML = ""; };
+      inp.oninput = () => {
+        const t = inp.value.trim().toLowerCase(); if (!t) return close();
+        const matches = DB.usuarios.filter(u => u.ativo && u.nome.toLowerCase().includes(t) && !draft[fid].includes(u.id)).slice(0, 8);
+        res.innerHTML = matches.length ? matches.map(u => `<div class="esc-op" data-add="${u.id}">${nome(u.id)} <span class="tiny muted-3">${(u.comunidades || []).map(c => unidade(c).curto).join(", ")}</span></div>`).join("") : `<div class="esc-op muted-3">Nenhum usuário</div>`;
+        res.style.display = "block";
+        res.querySelectorAll("[data-add]").forEach(o => o.onclick = () => {
+          if (!f.mult) draft[fid] = [o.dataset.add];
+          else { if (draft[fid].length >= 20) return toast("Máximo de 20 pessoas.", "err"); draft[fid].push(o.dataset.add); }
+          inp.value = ""; close(); renderChips(fid);
+        });
+      };
+      inp.onblur = () => setTimeout(close, 180);
+    }
+    funcoes().forEach(f => { renderChips(f.id); wireSearch(f.id); });
+
     m.querySelector("[data-x]").onclick = closeModal;
     const s = m.querySelector("[data-s]");
     if (s) s.onclick = () => {
-      const esc = {};
-      m.querySelectorAll(".esc").forEach(sel => {
-        const vals = sel.multiple ? [...sel.selectedOptions].map(o => o.value) : (sel.value ? [sel.value] : []);
-        if (vals.length) esc[sel.dataset.f] = vals;
-      });
+      const esc = {}; funcoes().forEach(f => { if (draft[f.id].length) esc[f.id] = draft[f.id]; });
       ev.escala = esc; Store.save(); logAudit("Definiu escala de missa", ev.titulo + " — " + fmtData(ev.data));
       toast("Escala salva.", "ok"); closeModal(); render();
     };
@@ -101,38 +134,39 @@
       const c = m.querySelector("#f-c").value, d = m.querySelector("#f-d").value, hh = m.querySelector("#f-h").value;
       if (!d || !hh) return toast("Informe data e horário.", "err");
       const titulo = (m.querySelector("#f-t").value.trim()) || ("Missa — " + unidade(c).curto);
-      DB.eventos.push({ id: Store.id("ev"), us: [c], tipo: "missa", titulo, data: d, ini: hh, fim: "", local: igrejaDe(c), desc: "", escala: {} });
+      const ig = DB.ambientes.find(a => a.u === c && a.igreja);
+      DB.eventos.push({ id: Store.id("ev"), us: [c], tipo: "missa", titulo, data: d, ini: hh, fim: "", local: ig ? ig.nome : "Igreja", ambiente: ig ? ig.id : null, desc: "", escala: {} });
       Store.save(); logAudit("Criou missa", titulo + " — " + fmtData(d)); toast("Missa criada.", "ok"); closeModal(); render();
     };
   }
 
   function config() {
     const rows = () => funcoes().map(f => `<div class="mb-row" data-f="${f.id}">
-      <span class="grow"><strong>${f.nome}</strong> <span class="tiny muted-3">· ${f.mult ? "vários nomes" : "um nome"} · define: ${f.define || "—"}</span></span>
+      <span class="grow"><strong>${f.nome}</strong> <span class="tiny muted-3">· ${f.mult ? "vários" : "um"}${f.ordenada ? " · ordenada" : ""} · define: ${f.define || "—"}</span></span>
       <button class="icon-btn" data-rm="${f.id}" title="Remover">${ic("trash")}</button></div>`).join("");
     const defineOpts = ["Coordenador de Liturgia", "Coordenador de comunidade", "Administrador", "Pároco"];
     openModal("Configurar funções da missa", `
-      <p class="small muted" style="margin-top:0">Crie as funções da escala e quem é responsável por definir as pessoas em cada missa.</p>
+      <p class="small muted" style="margin-top:0">Crie as funções da escala e quem é responsável por defini-las.</p>
       <div id="fx">${rows()}</div>
       <div class="card" style="margin-top:14px"><div class="card-b">
         <h4 style="font-size:13px;margin:0 0 10px;color:var(--ink-2)">Nova função</h4>
-        <label class="field"><span>Nome da função</span><input id="nf-n" placeholder="Ex.: Ministro da Eucaristia" /></label>
-        <div class="grid-2">
-          <label class="field"><span>Quantidade</span><select id="nf-m"><option value="0">Um nome</option><option value="1">Vários nomes</option></select></label>
+        <label class="field"><span>Nome</span><input id="nf-n" placeholder="Ex.: Ministro da Eucaristia" /></label>
+        <div class="grid-3">
+          <label class="field"><span>Quantidade</span><select id="nf-m"><option value="0">Um nome</option><option value="1">Vários</option></select></label>
+          <label class="field"><span>Ordenada (1ª/2ª)</span><select id="nf-o"><option value="0">Não</option><option value="1">Sim</option></select></label>
           <label class="field"><span>Quem define</span><select id="nf-d">${defineOpts.map(o => `<option>${o}</option>`).join("")}</select></label>
         </div>
         <button class="btn small" id="nf-add">${ic("plus")} Adicionar função</button>
       </div></div>`, `<button class="btn ghost" data-x>Fechar</button>`, true);
     const m = document.getElementById("modal");
     const refresh = () => { m.querySelector("#fx").innerHTML = rows(); bindRm(); };
-    const bindRm = () => m.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
-      DB.missaFuncoes = funcoes().filter(f => f.id !== b.dataset.rm); Store.save(); refresh(); render();
-    });
+    const bindRm = () => m.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { DB.missaFuncoes = funcoes().filter(f => f.id !== b.dataset.rm); Store.save(); refresh(); render(); });
     bindRm();
     m.querySelector("[data-x]").onclick = closeModal;
     m.querySelector("#nf-add").onclick = () => {
-      const n = m.querySelector("#nf-n").value.trim(); if (!n) return toast("Informe o nome da função.", "err");
-      DB.missaFuncoes.push({ id: Store.id("f"), nome: n, mult: m.querySelector("#nf-m").value === "1", define: m.querySelector("#nf-d").value });
+      const n = m.querySelector("#nf-n").value.trim(); if (!n) return toast("Informe o nome.", "err");
+      const ordenada = m.querySelector("#nf-o").value === "1";
+      DB.missaFuncoes.push({ id: Store.id("f"), nome: n, mult: m.querySelector("#nf-m").value === "1" || ordenada, ordenada, sing: n.replace(/s$/, ""), define: m.querySelector("#nf-d").value });
       Store.save(); logAudit("Criou função de missa", n); m.querySelector("#nf-n").value = ""; refresh(); render(); toast("Função adicionada.", "ok");
     };
   }

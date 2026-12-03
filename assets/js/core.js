@@ -20,9 +20,10 @@
   const iniciais = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("");
   window.ava = (id, cls) => {
     const u = getUser(id); const n = u ? u.nome : (id || "?");
-    if (u && u.img) return `<span class="ava ${cls || ""}" style="background-image:url('${u.img}');background-size:cover;background-position:center"></span>`;
+    const du = u ? ` data-user="${id}" style="cursor:pointer"` : "";
+    if (u && u.img) return `<span class="ava ${cls || ""}"${du ? ` data-user="${id}"` : ""} style="background-image:url('${u.img}');background-size:cover;background-position:center;${u ? "cursor:pointer" : ""}"></span>`;
     const col = u ? ("#" + ((parseInt(id.replace(/\D/g, "") || "1") * 2654435) & 0x7f7f7f).toString(16).padStart(6, "0")) : "#d9552b";
-    return `<span class="ava ${cls || ""}" style="background:${col}">${iniciais(n)}</span>`;
+    return `<span class="ava ${cls || ""}"${u ? ` data-user="${id}"` : ""} style="background:${col}${u ? ";cursor:pointer" : ""}">${iniciais(n)}</span>`;
   };
 
   // ---------- datas ----------
@@ -98,6 +99,32 @@
     const [c, l] = map[s] || ["", s];
     return `<span class="badge ${c}"><span class="dot"></span>${l}</span>`;
   };
+
+  // ---------- ocupação de ambientes (reservas + eventos com ambiente) ----------
+  window.ocupacoesDia = (amId, data) => {
+    const rs = DB.reservas.filter(r => r.am === amId && r.data === data && (r.status === "aprovada" || r.status === "pendente"))
+      .map(r => ({ id: r.id, ini: r.ini, fim: r.fim, label: r.finalidade, status: r.status, kind: "reserva" }));
+    const es = DB.eventos.filter(e => e.ambiente === amId && e.data === data && e.fim)
+      .map(e => ({ id: e.id, ini: e.ini, fim: e.fim, label: e.titulo, status: "evento", kind: "evento" }));
+    return [...rs, ...es].sort((a, b) => a.ini.localeCompare(b.ini));
+  };
+  window.conflitoAmbiente = (amId, data, ini, fim, ignoreId) =>
+    window.ocupacoesDia(amId, data).find(o => o.id !== ignoreId && ini < o.fim && o.ini < fim);
+
+  // ---------- escala litúrgica: rótulos ----------
+  window.escalaItens = (ev) => {
+    const out = [];
+    (DB.missaFuncoes || []).forEach(f => {
+      const arr = (ev.escala && ev.escala[f.id]) || [];
+      arr.forEach((uid, i) => {
+        let label = f.nome;
+        if (f.ordenada && arr.length > 1) label = `${i + 1}ª ${f.sing || f.nome}`;
+        out.push({ fid: f.id, label, uid, func: f });
+      });
+    });
+    return out;
+  };
+  window.minhasFuncoesMissa = (ev, uid) => window.escalaItens(ev).filter(x => x.uid === uid).map(x => x.label);
 
   // =====================================================
   //  LOGIN
