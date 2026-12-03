@@ -3,7 +3,7 @@
    Tudo roda no navegador — nenhuma informação sai do dispositivo.
    ============================================================ */
 (function () {
-  const KEY = "saoluis_db_v4";
+  const KEY = "saoluis_db_v5";
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -37,6 +37,7 @@
     { id: "avisos",       label: "Quadro de avisos",      icon: "megaphone",  sec: "Comunicação" },
     { id: "reservas",     label: "Ambientes & Reservas",  icon: "building",   sec: "Operação" },
     { id: "calendario",   label: "Calendário",            icon: "calendar",   sec: "Operação" },
+    { id: "missas",       label: "Missas & Escalas",      icon: "chalice",    sec: "Operação" },
     { id: "pastorais",    label: "Pastorais & Grupos",    icon: "users",      sec: "Operação" },
     { id: "catequese",    label: "Catequese",             icon: "book",       sec: "Operação" },
     { id: "projetos",     label: "Projetos & Eventos",    icon: "gift",       sec: "Operação" },
@@ -53,22 +54,22 @@
   const PERMS = {
     admin_plataforma: mk(Object.fromEntries(MODULOS.map(m => [m.id, A]))),
     paroco: mk({ dashboard:V, comunidades:V, avisos:A, reservas:["ver","aprovar"], calendario:["ver","criar","editar"],
-      pastorais:V, catequese:V, projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"],
+      missas:["ver","editar"], pastorais:V, catequese:V, projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"],
       documentos:["ver","criar"], usuarios:V, auditoria:V }),
     admin_paroquial: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
-      calendario:["ver","criar","editar","excluir"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
+      calendario:["ver","criar","editar","excluir"], missas:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
       projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar","editar"],
       usuarios:["ver","criar","editar"], auditoria:V }),
     coord_comunidade: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
-      calendario:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
+      calendario:["ver","criar","editar"], missas:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
       projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar"], usuarios:V }),
     coord_pastoral: mk({ dashboard:V, comunidades:V, avisos:["ver","criar"], reservas:["ver","criar"], calendario:["ver","criar"],
-      pastorais:["ver","criar","editar"], catequese:V, projetos:["ver","criar"], solicitacoes:V, documentos:V }),
-    catequista: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, catequese:["ver","criar","editar"],
+      missas:["ver","editar"], pastorais:["ver","criar","editar"], catequese:V, projetos:["ver","criar"], solicitacoes:V, documentos:V }),
+    catequista: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, missas:V, catequese:["ver","criar","editar"],
       solicitacoes:V, documentos:V }),
-    colaborador: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, pastorais:V, projetos:V,
+    colaborador: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, missas:V, pastorais:V, projetos:V,
       solicitacoes:V, documentos:V }),
-    consulta: mk({ dashboard:V, comunidades:V, avisos:V, reservas:V, calendario:V, pastorais:V, catequese:V, projetos:V, documentos:V })
+    consulta: mk({ dashboard:V, comunidades:V, avisos:V, reservas:V, calendario:V, missas:V, pastorais:V, catequese:V, projetos:V, documentos:V })
   };
 
   // ---------------- Unidades ----------------
@@ -151,7 +152,12 @@
     { id:"am7", u:"c2", nome:"Salão São Francisco", cap:90, local:"Comunidade São Francisco", recursos:["Som"], status:"ativo" },
     { id:"am8", u:"c2", nome:"Espaço Externo", cap:150, local:"Pátio — São Francisco", recursos:["Área aberta"], status:"manutencao" },
     { id:"am9", u:"c3", nome:"Salão Santa Clara", cap:80, local:"Comunidade Santa Clara", recursos:["Som","Cozinha"], status:"ativo" },
-    { id:"am10", u:"c4", nome:"Salão N. Sra. das Graças", cap:110, local:"Comunidade N. Sra. das Graças", recursos:["Som","Projetor"], status:"ativo" }
+    { id:"am10", u:"c4", nome:"Salão N. Sra. das Graças", cap:110, local:"Comunidade N. Sra. das Graças", recursos:["Som","Projetor"], status:"ativo" },
+    { id:"ig_par", u:"par", nome:"Igreja Matriz", cap:400, local:"Matriz", recursos:["Altar","Som","Órgão"], status:"ativo", igreja:true, horario:{ini:"06:00",fim:"21:00"} },
+    { id:"ig_c1", u:"c1", nome:"Igreja Santo Antônio", cap:180, local:"Comunidade Santo Antônio", recursos:["Altar","Som"], status:"ativo", igreja:true, horario:{ini:"06:00",fim:"21:00"} },
+    { id:"ig_c2", u:"c2", nome:"Igreja São Francisco", cap:160, local:"Comunidade São Francisco", recursos:["Altar","Som"], status:"ativo", igreja:true, horario:{ini:"06:00",fim:"21:00"} },
+    { id:"ig_c3", u:"c3", nome:"Igreja Santa Clara", cap:140, local:"Comunidade Santa Clara", recursos:["Altar","Som"], status:"ativo", igreja:true, horario:{ini:"06:00",fim:"21:00"} },
+    { id:"ig_c4", u:"c4", nome:"Igreja N. Sra. das Graças", cap:170, local:"Comunidade N. Sra. das Graças", recursos:["Altar","Som"], status:"ativo", igreja:true, horario:{ini:"06:00",fim:"21:00"} }
   ];
 
   // ---------------- Reservas ----------------

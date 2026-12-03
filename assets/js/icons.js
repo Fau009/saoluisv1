@@ -13,6 +13,7 @@
     history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
     cross: '<path d="M12 3v18"/><path d="M7 8h10"/>',
     church: '<path d="M10 9h4"/><path d="M12 7v5"/><path d="M14 22v-5a2 2 0 0 0-4 0v5"/><path d="M18 22V5.6a2 2 0 0 0-1.1-1.8l-4-2a2 2 0 0 0-1.8 0l-4 2A2 2 0 0 0 6 5.6V22"/><path d="M4 12h16"/>',
+    chalice: '<circle cx="12" cy="3.6" r="1.4"/><path d="M6 7h12"/><path d="M6 7c0 4 2.7 7 6 7s6-3 6-7"/><path d="M12 14v5"/><path d="M8 21h8"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     checkc: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
