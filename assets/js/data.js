@@ -40,6 +40,7 @@
     { id: "missas",       label: "Missas & Escalas",      icon: "chalice",    sec: "Operação" },
     { id: "pastorais",    label: "Pastorais & Grupos",    icon: "users",      sec: "Operação" },
     { id: "catequese",    label: "Catequese",             icon: "book",       sec: "Operação" },
+    { id: "batismo",      label: "Batismo",               icon: "drop",       sec: "Operação" },
     { id: "projetos",     label: "Projetos & Eventos",    icon: "gift",       sec: "Operação" },
     { id: "solicitacoes", label: "Solicitações",          icon: "inbox",      sec: "Administração" },
     { id: "documentos",   label: "Documentos",            icon: "folder",     sec: "Administração" },
@@ -54,22 +55,22 @@
   const PERMS = {
     admin_plataforma: mk(Object.fromEntries(MODULOS.map(m => [m.id, A]))),
     paroco: mk({ dashboard:V, comunidades:V, avisos:A, reservas:["ver","aprovar"], calendario:["ver","criar","editar"],
-      missas:["ver","editar"], pastorais:V, catequese:V, projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"],
+      missas:["ver","editar"], pastorais:V, catequese:V, batismo:["ver","editar","aprovar"], projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"],
       documentos:["ver","criar"], usuarios:V, auditoria:V }),
     admin_paroquial: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
       calendario:["ver","criar","editar","excluir"], missas:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
-      projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar","editar"],
+      batismo:["ver","criar","editar","aprovar"], projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar","editar"],
       usuarios:["ver","criar","editar"], auditoria:V }),
     coord_comunidade: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
       calendario:["ver","criar","editar"], missas:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
-      projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar"], usuarios:V }),
+      batismo:["ver","criar","editar","aprovar"], projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar"], usuarios:V }),
     coord_pastoral: mk({ dashboard:V, comunidades:V, avisos:["ver","criar"], reservas:["ver","criar"], calendario:["ver","criar"],
-      missas:["ver","editar"], pastorais:["ver","criar","editar"], catequese:V, projetos:["ver","criar"], solicitacoes:V, documentos:V }),
+      missas:["ver","editar"], pastorais:["ver","criar","editar"], catequese:V, batismo:["ver","criar","editar"], projetos:["ver","criar"], solicitacoes:V, documentos:V }),
     catequista: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, missas:V, catequese:["ver","criar","editar"],
+      batismo:V, solicitacoes:V, documentos:V }),
+    colaborador: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, missas:V, pastorais:V, batismo:["ver","criar"], projetos:V,
       solicitacoes:V, documentos:V }),
-    colaborador: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, missas:V, pastorais:V, projetos:V,
-      solicitacoes:V, documentos:V }),
-    consulta: mk({ dashboard:V, comunidades:V, avisos:V, reservas:V, calendario:V, missas:V, pastorais:V, catequese:V, projetos:V, documentos:V })
+    consulta: mk({ dashboard:V, comunidades:V, avisos:V, reservas:V, calendario:V, missas:V, pastorais:V, catequese:V, batismo:V, projetos:V, documentos:V })
   };
 
   // ---------------- Unidades ----------------

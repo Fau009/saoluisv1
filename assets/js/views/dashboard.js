@@ -113,12 +113,18 @@
         if (filho) { out.push({ e, motivo: "Catequese de " + filho.nome.split(" ")[0], tag: "Família", cor: "#2f7d53" }); return; }
       }
     });
+    (DB.batismos || []).forEach(b => {
+      const papel = (b.pais || []).includes(uid) ? "Responsável" : ((b.padrinhos || []).includes(uid) ? "Padrinho/Madrinha" : null);
+      if (!papel) return;
+      if (b.dataBatismo && b.dataBatismo >= HOJE) out.push({ e: { titulo: "Batismo de " + b.crianca, data: b.dataBatismo, ini: "" }, motivo: papel, tag: "Batismo", cor: "#2a5b9a" });
+      if (b.curso && b.curso >= HOJE) out.push({ e: { titulo: "Curso de Batismo", data: b.curso, ini: "" }, motivo: "Preparação — " + b.crianca.split(" ")[0], tag: "Batismo", cor: "#2a5b9a" });
+    });
     return out.sort((a, b) => (a.e.data + a.e.ini).localeCompare(b.e.data + b.e.ini));
   }
   const meus = compromissosDe(App.userId);
   const meusHTML = meus.length ? meus.slice(0, 6).map(({ e, motivo, tag, cor }) =>
     `<div class="item"><div class="ii" style="background:${cor}1a;color:${cor}">${ic("star")}</div>
-      <div class="grow"><div class="t">${e.titulo}</div><div class="s">${fmtDataLonga(e.data)} · ${e.ini} · ${motivo}</div></div>
+      <div class="grow"><div class="t">${e.titulo}</div><div class="s">${fmtDataLonga(e.data)}${e.ini ? " · " + e.ini : ""} · ${motivo}</div></div>
       <span class="badge" style="background:${cor}1a;color:${cor}">${tag}</span></div>`).join("")
     : "<div class='empty'>Nada agendado diretamente para você no momento.</div>";
   const meusCard = `<div class="card"><div class="card-h"><h3>${ic("star","")} Meus compromissos</h3><span class="badge gold">${meus.length}</span></div><div class="card-b">${meusHTML}</div></div>`;
