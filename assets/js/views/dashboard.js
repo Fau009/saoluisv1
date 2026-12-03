@@ -56,7 +56,7 @@
     const linhas = DB.unidades.map(u => {
       const ev = DB.eventos.filter(e => (e.us || [e.u]).includes(u.id) && e.data >= HOJE).length;
       const rs = DB.reservas.filter(r => r.u === u.id && r.data >= HOJE).length;
-      const ps = DB.pastorais.filter(p => p.u === u.id).length;
+      const ps = DB.pastorais.filter(p => (p.comunidades || []).includes(u.id)).length;
       const sp = DB.solicitacoes.filter(s => s.u === u.id && s.status === "pendente").length;
       return `<tr>
         <td><span class="row" style="gap:8px"><span class="u-dot" style="width:10px;height:10px;border-radius:50%;background:${u.cor}"></span>${u.nome}</span></td>
@@ -79,10 +79,10 @@
        <div class="grow"><div class="t">${t.nome}</div><div class="s">${t.dia}, ${t.hora} · ${t.alunos} catequizandos</div></div></div>`).join("")
       || "<div class='empty'>Você ainda não tem turmas.</div>");
   } else if (App.role === "coord_pastoral") {
-    const ps = DB.pastorais.filter(p => p.coord === App.userId);
+    const ps = DB.pastorais.filter(p => p.coordGeral === App.userId || Object.values(p.coords || {}).includes(App.userId) || (p.membros || []).includes(App.userId));
     pessoalCard = secaoLista("Minhas pastorais", ps.map(p =>
-      `<div class="item"><div class="ii" style="background:#eef1fb;color:#27336b">${ic("users")}</div>
-       <div class="grow"><div class="t">${p.nome}</div><div class="s">${p.membros} membros · ${p.reuniao}</div></div></div>`).join("")
+      `<div class="item"><div class="ii" style="background:var(--azul-050);color:var(--azul)">${ic("users")}</div>
+       <div class="grow"><div class="t">${p.nome}</div><div class="s">${(p.membros || []).length} membros · ${p.reuniao}</div></div></div>`).join("")
       || "<div class='empty'>Nenhuma pastoral sob sua coordenação.</div>");
   } else {
     pessoalCard = secaoLista("Projetos em andamento", projetos.slice(0, 5).map(p =>

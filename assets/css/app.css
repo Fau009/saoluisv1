@@ -4,13 +4,13 @@
    ============================================================ */
 
 :root {
-  /* Paleta */
-  --azul: #27336b;          /* azul mariano (primária) */
-  --azul-700: #1d2752;
-  --azul-300: #6b7bb5;
-  --azul-050: #eef1fb;
-  --ouro: #c2a14c;          /* dourado litúrgico (acento) */
-  --ouro-050: #faf4e2;
+  /* Paleta — laranja (primária) + roxo (detalhes/acento) */
+  --azul: #d9552b;          /* laranja (primária) */
+  --azul-700: #b8431f;
+  --azul-300: #eaa384;
+  --azul-050: #fdf0ea;
+  --ouro: #6b3fa0;          /* roxo (acento / detalhes) */
+  --ouro-050: #f1ebf9;
   --vinho: #8a2d3b;         /* urgente / destaque sóbrio */
 
   --paper: #ffffff;
@@ -86,8 +86,8 @@ svg.ic { width: 15px; height: 15px; flex: 0 0 auto; vertical-align: -2px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.ghost { background: transparent; color: var(--azul); border-color: var(--line-2); }
 .btn.ghost:hover { background: var(--azul-050); }
-.btn.gold { background: var(--ouro); color: #3a2f10; }
-.btn.gold:hover { background: #b2923f; }
+.btn.gold { background: var(--ouro); color: #fff; }
+.btn.gold:hover { background: #583488; }
 .btn.danger { background: var(--danger); }
 .btn.danger:hover { background: #87222f; }
 .btn.subtle { background: var(--bg-2); color: var(--ink); }
@@ -125,7 +125,7 @@ svg.ic { width: 15px; height: 15px; flex: 0 0 auto; vertical-align: -2px; }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.danger { background: var(--danger-bg); color: var(--danger); }
 .badge.info { background: var(--info-bg); color: var(--info); }
-.badge.gold { background: var(--ouro-050); color: #8a6d1e; }
+.badge.gold { background: var(--ouro-050); color: #5a2d8a; }
 .badge.azul { background: var(--azul-050); color: var(--azul); }
 .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
@@ -199,8 +199,8 @@ textarea { resize: vertical; min-height: 78px; }
 .login-hero {
   position: relative; color: #fff; padding: 56px 54px; overflow: hidden;
   background:
-    radial-gradient(1200px 600px at 20% -10%, rgba(194,161,76,.35), transparent 60%),
-    linear-gradient(160deg, var(--azul) 0%, var(--azul-700) 70%, #141b3d 100%);
+    radial-gradient(1200px 600px at 20% -10%, rgba(107,63,160,.45), transparent 60%),
+    linear-gradient(160deg, var(--azul) 0%, var(--azul-700) 65%, #6b3fa0 100%);
   display: flex; flex-direction: column; justify-content: space-between;
 }
 .login-hero .brand-mark { display: flex; align-items: center; gap: 13px; }
@@ -246,7 +246,7 @@ textarea { resize: vertical; min-height: 78px; }
 .app { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; }
 
 .sidebar {
-  background: linear-gradient(180deg, var(--azul) 0%, var(--azul-700) 100%);
+  background: linear-gradient(180deg, var(--azul) 0%, var(--azul-700) 55%, #4e2c7a 100%);
   color: #fff; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
 }
 .sidebar .sb-brand { padding: 18px 18px 14px; display: flex; align-items: center; gap: 11px; border-bottom: 1px solid rgba(255,255,255,.1); }
@@ -264,7 +264,7 @@ textarea { resize: vertical; min-height: 78px; }
 .sb-link:hover { background: rgba(255,255,255,.08); color: #fff; text-decoration: none; }
 .sb-link.on { background: rgba(255,255,255,.14); color: #fff; font-weight: 500; box-shadow: inset 3px 0 0 var(--ouro); }
 .sb-link .ic { width: 18px; height: 18px; flex: 0 0 auto; opacity: .9; }
-.sb-link .cnt { margin-left: auto; background: var(--ouro); color: #3a2f10; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
+.sb-link .cnt { margin-left: auto; background: var(--ouro); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
 .sb-foot { padding: 12px; border-top: 1px solid rgba(255,255,255,.1); }
 
 .main { display: flex; flex-direction: column; min-width: 0; }
@@ -378,3 +378,39 @@ textarea { resize: vertical; min-height: 78px; }
   .switch .lbl-hide { display: none; }
   .content { padding: 16px; }
 }
+
+/* ============================================================
+   IMAGENS / CAPAS / PERFIL  (expansão v2)
+   ============================================================ */
+.img-field { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.img-prev { width: 76px; height: 76px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line-2);
+  display: grid; place-items: center; color: var(--ink-3); flex: 0 0 auto; overflow: hidden; }
+.img-prev .ic { width: 26px; height: 26px; }
+.img-prev.round { border-radius: 50%; }
+
+.ava { background-size: cover; background-position: center; }
+
+/* capa de ambiente */
+.amb-cover { height: 118px; background: linear-gradient(135deg, var(--azul-050), var(--ouro-050)); background-size: cover; background-position: center;
+  border-radius: var(--r) var(--r) 0 0; position: relative; }
+.amb-cover .amb-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--azul); opacity: .5; }
+.amb-cover .amb-ph .ic { width: 34px; height: 34px; }
+
+/* comunidades */
+.com-card { overflow: hidden; }
+.com-cover { height: 130px; background: linear-gradient(135deg, var(--azul), var(--ouro)); background-size: cover; background-position: center; position: relative; }
+.com-cover .com-badge { position: absolute; left: 14px; bottom: 12px; display: flex; align-items: center; gap: 9px; color: #fff; }
+.com-cover .com-badge .cdot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; }
+.com-cover .com-ph { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; opacity: .45; }
+.com-cover .com-ph .ic { width: 40px; height: 40px; }
+
+/* perfil */
+.perfil-hero { display: flex; gap: 18px; align-items: center; }
+.perfil-hero .ava { width: 86px; height: 86px; font-size: 30px; border: 3px solid var(--paper); box-shadow: var(--sh-1); }
+.chip-rm { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--azul-050); color: var(--azul); font-size: 12.5px; }
+.chip-rm button { border: none; background: none; cursor: pointer; color: var(--azul); display: inline-flex; padding: 0; }
+.chip-rm button .ic { width: 13px; height: 13px; }
+
+/* lista de membros com ação */
+.mb-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mb-row:last-child { border-bottom: none; }

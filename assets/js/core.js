@@ -20,7 +20,8 @@
   const iniciais = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("");
   window.ava = (id, cls) => {
     const u = getUser(id); const n = u ? u.nome : (id || "?");
-    const col = u ? ("#" + ((parseInt(id.replace(/\D/g, "") || "1") * 2654435) & 0x7f7f7f).toString(16).padStart(6, "0")) : "#27336b";
+    if (u && u.img) return `<span class="ava ${cls || ""}" style="background-image:url('${u.img}');background-size:cover;background-position:center"></span>`;
+    const col = u ? ("#" + ((parseInt(id.replace(/\D/g, "") || "1") * 2654435) & 0x7f7f7f).toString(16).padStart(6, "0")) : "#d9552b";
     return `<span class="ava ${cls || ""}" style="background:${col}">${iniciais(n)}</span>`;
   };
 
@@ -39,7 +40,7 @@
     const ops = ov || base;
     return ops.includes(op);
   };
-  window.podeVer = (modulo) => window.can("ver", modulo);
+  window.podeVer = (modulo) => modulo === "perfil" ? true : window.can("ver", modulo);
 
   // ---------- escopo de unidade ----------
   window.inUnit = (rec) => {
@@ -175,7 +176,8 @@
   function entrar(userId) {
     const u = getUser(userId);
     App.userId = u.id; App.role = u.perfil;
-    App.unidadeId = PARO_LEVEL.includes(u.perfil) ? "all" : (u.vinculos[0] ? u.vinculos[0].u : "par");
+    App.unidadeId = PARO_LEVEL.includes(u.perfil) ? "all"
+      : ((u.comunidades && u.comunidades[0]) || (u.vinculos[0] ? u.vinculos[0].u : "par"));
     App.view = "dashboard";
     persist();
     bootApp();
@@ -224,11 +226,13 @@
         <nav class="sb-nav">${secs.join("")}</nav>
         <div class="sb-foot">
           <div class="row" style="gap:10px">
-            ${window.ava(u.id, "sm")}
-            <div class="grow" style="min-width:0">
-              <div class="small" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.nome}</div>
-              <div class="tiny" style="color:rgba(255,255,255,.6)">${CFG.versao}</div>
-            </div>
+            <button id="btn-perfil" title="Meu perfil" style="display:flex;align-items:center;gap:10px;background:none;border:none;cursor:pointer;flex:1;min-width:0;padding:0;text-align:left">
+              ${window.ava(u.id, "sm")}
+              <span class="grow" style="min-width:0">
+                <span class="small" style="display:block;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.nome}</span>
+                <span class="tiny" style="color:rgba(255,255,255,.6)">Ver meu perfil</span>
+              </span>
+            </button>
             <button class="icon-btn" id="btn-sair" title="Sair" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff">${ic("logout")}</button>
           </div>
         </div>
@@ -254,6 +258,7 @@
 
     root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => window.navigate(b.dataset.nav));
     document.getElementById("btn-sair").onclick = window.sair;
+    document.getElementById("btn-perfil").onclick = () => window.navigate("perfil");
     const sb = document.getElementById("sidebar"), bd = document.getElementById("sb-backdrop");
     document.getElementById("burger").onclick = () => { sb.classList.add("open"); bd.classList.add("on"); };
     bd.onclick = () => { sb.classList.remove("open"); bd.classList.remove("on"); };
@@ -265,7 +270,7 @@
 
   function syncSwitchers() {
     const dot = document.getElementById("sw-unit-dot");
-    dot.style.background = App.unidadeId === "all" ? "linear-gradient(90deg,#27336b,#2f7d53,#9a6b12,#8a2d3b)" : unidade(App.unidadeId).cor;
+    dot.style.background = App.unidadeId === "all" ? "linear-gradient(90deg,#d9552b,#2f7d53,#9a6b12,#8a2d3b)" : unidade(App.unidadeId).cor;
     document.getElementById("sw-unit-lbl").textContent = unidadeNome(App.unidadeId);
     document.getElementById("sw-role-lbl").textContent = META.PERFIS[App.role].label;
   }
@@ -287,7 +292,7 @@
   function menuUnidade() {
     const list = window.unitsFor(App.role).map(id => {
       const on = id === App.unidadeId;
-      const dot = id === "all" ? "background:linear-gradient(90deg,#27336b,#2f7d53,#9a6b12,#8a2d3b)" : "background:" + unidade(id).cor;
+      const dot = id === "all" ? "background:linear-gradient(90deg,#d9552b,#2f7d53,#9a6b12,#8a2d3b)" : "background:" + unidade(id).cor;
       return `<button class="sb-link" data-u="${id}" style="color:var(--ink);${on ? "background:var(--azul-050)" : ""}">
         <span class="u-dot" style="${dot};width:11px;height:11px;border-radius:50%"></span>
         <span style="color:var(--ink)">${id === "all" ? "Todas as unidades" : unidade(id).nome}</span>

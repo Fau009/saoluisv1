@@ -3,7 +3,7 @@
    Tudo roda no navegador — nenhuma informação sai do dispositivo.
    ============================================================ */
 (function () {
-  const KEY = "saoluis_db_v3";
+  const KEY = "saoluis_db_v4";
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -33,6 +33,7 @@
   // ---------------- Módulos ----------------
   const MODULOS = [
     { id: "dashboard",    label: "Painel inicial",        icon: "dashboard",  sec: "Visão geral" },
+    { id: "comunidades",  label: "Comunidades",           icon: "church",     sec: "Visão geral" },
     { id: "avisos",       label: "Quadro de avisos",      icon: "megaphone",  sec: "Comunicação" },
     { id: "reservas",     label: "Ambientes & Reservas",  icon: "building",   sec: "Operação" },
     { id: "calendario",   label: "Calendário",            icon: "calendar",   sec: "Operação" },
@@ -51,57 +52,75 @@
   const mk = (o) => { const r = {}; MODULOS.forEach(m => r[m.id] = o[m.id] || []); return r; };
   const PERMS = {
     admin_plataforma: mk(Object.fromEntries(MODULOS.map(m => [m.id, A]))),
-    paroco: mk({ dashboard:V, avisos:A, reservas:["ver","aprovar"], calendario:["ver","criar","editar"],
+    paroco: mk({ dashboard:V, comunidades:V, avisos:A, reservas:["ver","aprovar"], calendario:["ver","criar","editar"],
       pastorais:V, catequese:V, projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"],
       documentos:["ver","criar"], usuarios:V, auditoria:V }),
-    admin_paroquial: mk({ dashboard:V, avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
+    admin_paroquial: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
       calendario:["ver","criar","editar","excluir"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
       projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar","editar"],
       usuarios:["ver","criar","editar"], auditoria:V }),
-    coord_comunidade: mk({ dashboard:V, avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
+    coord_comunidade: mk({ dashboard:V, comunidades:["ver","editar"], avisos:["ver","criar","editar","publicar"], reservas:["ver","criar","editar","aprovar"],
       calendario:["ver","criar","editar"], pastorais:["ver","criar","editar"], catequese:["ver","criar","editar"],
       projetos:["ver","criar","editar"], solicitacoes:["ver","aprovar"], documentos:["ver","criar"], usuarios:V }),
-    coord_pastoral: mk({ dashboard:V, avisos:["ver","criar"], reservas:["ver","criar"], calendario:["ver","criar"],
+    coord_pastoral: mk({ dashboard:V, comunidades:V, avisos:["ver","criar"], reservas:["ver","criar"], calendario:["ver","criar"],
       pastorais:["ver","criar","editar"], catequese:V, projetos:["ver","criar"], solicitacoes:V, documentos:V }),
-    catequista: mk({ dashboard:V, avisos:V, reservas:["ver","criar"], calendario:V, catequese:["ver","criar","editar"],
+    catequista: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, catequese:["ver","criar","editar"],
       solicitacoes:V, documentos:V }),
-    colaborador: mk({ dashboard:V, avisos:V, reservas:["ver","criar"], calendario:V, pastorais:V, projetos:V,
+    colaborador: mk({ dashboard:V, comunidades:V, avisos:V, reservas:["ver","criar"], calendario:V, pastorais:V, projetos:V,
       solicitacoes:V, documentos:V }),
-    consulta: mk({ dashboard:V, avisos:V, reservas:V, calendario:V, pastorais:V, catequese:V, projetos:V, documentos:V })
+    consulta: mk({ dashboard:V, comunidades:V, avisos:V, reservas:V, calendario:V, pastorais:V, catequese:V, projetos:V, documentos:V })
   };
 
   // ---------------- Unidades ----------------
   const UNIDADES = [
-    { id: "par", nome: "Paróquia São Luís de Montfort", curto: "Matriz Paroquial", tipo: "paroquia", cor: "#27336b" },
-    { id: "c1", nome: "Comunidade Santo Antônio", curto: "Santo Antônio", tipo: "comunidade", cor: "#2f7d53" },
-    { id: "c2", nome: "Comunidade São Francisco", curto: "São Francisco", tipo: "comunidade", cor: "#9a6b12" },
-    { id: "c3", nome: "Comunidade Santa Clara", curto: "Santa Clara", tipo: "comunidade", cor: "#8a2d3b" },
-    { id: "c4", nome: "Comunidade Nossa Senhora das Graças", curto: "N. Sra. das Graças", tipo: "comunidade", cor: "#2a5b9a" }
+    { id: "par", nome: "Paróquia São Luís de Montfort", curto: "Matriz Paroquial", tipo: "paroquia", cor: "#d9552b", img: "",
+      desc: "Sede paroquial — administração central e celebrações da matriz.", endereco: "Rua Principal, 100 — Centro", padroeiro: "São Luís Maria Grignion de Montfort" },
+    { id: "c1", nome: "Comunidade Santo Antônio", curto: "Santo Antônio", tipo: "comunidade", cor: "#2f7d53", img: "",
+      desc: "Comunidade dedicada a Santo Antônio de Pádua.", endereco: "Rua Santo Antônio, 25", padroeiro: "Santo Antônio" },
+    { id: "c2", nome: "Comunidade São Francisco", curto: "São Francisco", tipo: "comunidade", cor: "#9a6b12", img: "",
+      desc: "Comunidade de São Francisco de Assis.", endereco: "Av. São Francisco, 480", padroeiro: "São Francisco de Assis" },
+    { id: "c3", nome: "Comunidade Santa Clara", curto: "Santa Clara", tipo: "comunidade", cor: "#8a2d3b", img: "",
+      desc: "Comunidade de Santa Clara de Assis.", endereco: "Rua Santa Clara, 77", padroeiro: "Santa Clara" },
+    { id: "c4", nome: "Comunidade Nossa Senhora das Graças", curto: "N. Sra. das Graças", tipo: "comunidade", cor: "#2a5b9a", img: "",
+      desc: "Comunidade de Nossa Senhora das Graças.", endereco: "Rua das Graças, 12", padroeiro: "N. Sra. das Graças" }
   ];
 
   // ---------------- Usuários (contas demo) ----------------
+  // sacr: situação sacramental (batizado, 1ª eucaristia, crisma, dizimista, estado civil)
+  const sc = (b, e, c, d, ec) => ({ batizado: b, eucaristia: e, crisma: c, dizimista: d, estadoCivil: ec || "" });
   const USUARIOS = [
-    { id:"u1", nome:"Pe. João Batista", email:"paroco@saoluis.org", perfil:"paroco", ativo:true,
+    { id:"u1", nome:"Pe. João Batista", email:"paroco@saoluis.org", perfil:"paroco", ativo:true, img:"", telefone:"(11) 90000-0001",
+      comunidades:["c1","c2","c3","c4"], atividades:[{pastoral:"p1",papel:"Celebrante"}], sacr:sc(true,true,true,true,"Sacerdote"),
       vinculos:[{u:"par",p:"paroco"}] },
-    { id:"u2", nome:"Carlos Mendes", email:"admin@saoluis.org", perfil:"admin_plataforma", ativo:true,
+    { id:"u2", nome:"Carlos Mendes", email:"admin@saoluis.org", perfil:"admin_plataforma", ativo:true, img:"", telefone:"(11) 90000-0002",
+      comunidades:["par"], atividades:[], sacr:sc(true,true,true,true,"Casado"),
       vinculos:[{u:"par",p:"admin_plataforma"}] },
-    { id:"u3", nome:"Maria Aparecida", email:"secretaria@saoluis.org", perfil:"admin_paroquial", ativo:true,
+    { id:"u3", nome:"Maria Aparecida", email:"secretaria@saoluis.org", perfil:"admin_paroquial", ativo:true, img:"", telefone:"(11) 90000-0003",
+      comunidades:["par"], atividades:[{pastoral:"p2",papel:"Coordenadora"},{pastoral:"p8",papel:"Coordenadora"}], sacr:sc(true,true,true,true,"Casada"),
       vinculos:[{u:"par",p:"admin_paroquial"}] },
-    { id:"u4", nome:"Ana Clara Souza", email:"ana.coord@saoluis.org", perfil:"coord_comunidade", ativo:true,
+    { id:"u4", nome:"Ana Clara Souza", email:"ana.coord@saoluis.org", perfil:"coord_comunidade", ativo:true, img:"", telefone:"(11) 90000-0004",
+      comunidades:["c1"], atividades:[{pastoral:"p4",papel:"Coordenadora"}], sacr:sc(true,true,true,true,"Casada"),
       vinculos:[{u:"c1",p:"coord_comunidade"}] },
-    { id:"u5", nome:"Roberto Lima", email:"roberto.coord@saoluis.org", perfil:"coord_comunidade", ativo:true,
+    { id:"u5", nome:"Roberto Lima", email:"roberto.coord@saoluis.org", perfil:"coord_comunidade", ativo:true, img:"", telefone:"(11) 90000-0005",
+      comunidades:["c2"], atividades:[{pastoral:"p5",papel:"Coordenador"}], sacr:sc(true,true,false,true,"Casado"),
       vinculos:[{u:"c2",p:"coord_comunidade"}] },
-    { id:"u6", nome:"Juliana Rocha", email:"juliana@saoluis.org", perfil:"coord_pastoral", ativo:true,
+    { id:"u6", nome:"Juliana Rocha", email:"juliana@saoluis.org", perfil:"coord_pastoral", ativo:true, img:"", telefone:"(11) 90000-0006",
+      comunidades:["c1","c3"], atividades:[{pastoral:"p3",papel:"Coordenadora"},{pastoral:"p1",papel:"Leituras"}], sacr:sc(true,true,true,false,"Solteira"),
       vinculos:[{u:"c1",p:"coord_pastoral"},{u:"c3",p:"colaborador"}] },
-    { id:"u7", nome:"Fernanda Dias", email:"fernanda.cat@saoluis.org", perfil:"catequista", ativo:true,
+    { id:"u7", nome:"Fernanda Dias", email:"fernanda.cat@saoluis.org", perfil:"catequista", ativo:true, img:"", telefone:"(11) 90000-0007",
+      comunidades:["c1"], atividades:[{pastoral:"",papel:"Catequista"}], sacr:sc(true,true,true,true,"Casada"),
       vinculos:[{u:"c1",p:"catequista"}] },
-    { id:"u8", nome:"Paulo Henrique", email:"paulo@saoluis.org", perfil:"colaborador", ativo:true,
+    { id:"u8", nome:"Paulo Henrique", email:"paulo@saoluis.org", perfil:"colaborador", ativo:true, img:"", telefone:"(11) 90000-0008",
+      comunidades:["par","c4"], atividades:[{pastoral:"p1",papel:"Música"},{pastoral:"p7",papel:"Coordenador"}], sacr:sc(true,true,false,true,"Casado"),
       vinculos:[{u:"par",p:"colaborador"},{u:"c4",p:"colaborador"}] },
-    { id:"u9", nome:"Irmã Cecília", email:"irma.cecilia@saoluis.org", perfil:"consulta", ativo:true,
+    { id:"u9", nome:"Irmã Cecília", email:"irma.cecilia@saoluis.org", perfil:"consulta", ativo:true, img:"", telefone:"(11) 90000-0009",
+      comunidades:["par"], atividades:[], sacr:sc(true,true,true,true,"Religiosa"),
       vinculos:[{u:"par",p:"consulta"}] },
-    { id:"u10", nome:"Marcos Vieira", email:"marcos@saoluis.org", perfil:"coord_comunidade", ativo:true,
+    { id:"u10", nome:"Marcos Vieira", email:"marcos@saoluis.org", perfil:"coord_comunidade", ativo:true, img:"", telefone:"(11) 90000-0010",
+      comunidades:["c3"], atividades:[{pastoral:"p6",papel:"Coordenador"}], sacr:sc(true,true,true,true,"Casado"),
       vinculos:[{u:"c3",p:"coord_comunidade"}] },
-    { id:"u11", nome:"Beatriz Santos", email:"beatriz@saoluis.org", perfil:"catequista", ativo:false,
+    { id:"u11", nome:"Beatriz Santos", email:"beatriz@saoluis.org", perfil:"catequista", ativo:false, img:"", telefone:"(11) 90000-0011",
+      comunidades:["c2"], atividades:[], sacr:sc(true,true,false,false,"Solteira"),
       vinculos:[{u:"c2",p:"catequista"}] }
   ];
 
@@ -173,7 +192,7 @@
   ].forEach((e, i) => EVENTOS.push({ id:`ev_x${i}`, fim:"", desc:"", ...e }));
 
   const TIPO_EVENTO = {
-    missa:{ label:"Missa", cor:"#27336b" }, celebracao:{ label:"Celebração", cor:"#6b4aa0" },
+    missa:{ label:"Missa", cor:"#d9552b" }, celebracao:{ label:"Celebração", cor:"#6b4aa0" },
     batizado:{ label:"Batizado", cor:"#2a5b9a" }, casamento:{ label:"Casamento", cor:"#8a2d3b" },
     catequese:{ label:"Catequese", cor:"#2f7d53" }, reuniao:{ label:"Reunião", cor:"#9a6b12" },
     evento:{ label:"Evento", cor:"#c2a14c" }, festa:{ label:"Festa", cor:"#d67326" },
@@ -181,15 +200,17 @@
   };
 
   // ---------------- Pastorais ----------------
+  // comunidades: em quais unidades a pastoral atua · coordGeral: coordenador paroquial (ou "")
+  // coords: { unidadeId: userId } coordenador por comunidade · membros: [userId]
   const PASTORAIS = [
-    { id:"p1", u:"par", nome:"Pastoral da Liturgia", coord:"u8", membros:14, reuniao:"1ª terça, 20h", desc:"Preparação das celebrações." },
-    { id:"p2", u:"par", nome:"Pastoral do Dízimo", coord:"u3", membros:9, reuniao:"Último sábado, 15h", desc:"Formação e coleta do dízimo." },
-    { id:"p3", u:"c1", nome:"Pastoral da Juventude", coord:"u6", membros:28, reuniao:"Sextas, 19h30", desc:"Evangelização dos jovens." },
-    { id:"p4", u:"c1", nome:"Pastoral da Caridade", coord:"u4", membros:16, reuniao:"Quintas, 14h", desc:"Ação social e assistência." },
-    { id:"p5", u:"c2", nome:"Ministério de Música", coord:"u5", membros:12, reuniao:"Quartas, 20h", desc:"Coral e instrumentistas." },
-    { id:"p6", u:"c3", nome:"Pastoral da Acolhida", coord:"u10", membros:8, reuniao:"Domingos, 9h", desc:"Recepção nas missas." },
-    { id:"p7", u:"c4", nome:"Terço dos Homens", coord:"u8", membros:22, reuniao:"Segundas, 19h30", desc:"Oração e partilha." },
-    { id:"p8", u:"par", nome:"Pastoral do Batismo", coord:"u3", membros:7, reuniao:"Quinzenal, sáb 16h", desc:"Preparação dos pais e padrinhos." }
+    { id:"p1", nome:"Pastoral da Liturgia", comunidades:["c1","c2","c3","c4"], coordGeral:"u8", coords:{}, membros:["u8","u6","u1"], reuniao:"1ª terça, 20h", desc:"Preparação das celebrações e escalas das missas." },
+    { id:"p2", nome:"Pastoral do Dízimo", comunidades:["par"], coordGeral:"u3", coords:{}, membros:["u3","u9"], reuniao:"Último sábado, 15h", desc:"Formação e coleta do dízimo." },
+    { id:"p3", nome:"Pastoral da Juventude", comunidades:["c1","c3"], coordGeral:"", coords:{c1:"u6",c3:"u10"}, membros:["u6","u7","u10"], reuniao:"Sextas, 19h30", desc:"Evangelização dos jovens." },
+    { id:"p4", nome:"Pastoral da Caridade", comunidades:["c1"], coordGeral:"", coords:{c1:"u4"}, membros:["u4","u6"], reuniao:"Quintas, 14h", desc:"Ação social e assistência." },
+    { id:"p5", nome:"Ministério de Música", comunidades:["c2"], coordGeral:"", coords:{c2:"u5"}, membros:["u5","u8"], reuniao:"Quartas, 20h", desc:"Coral e instrumentistas." },
+    { id:"p6", nome:"Pastoral da Acolhida", comunidades:["c3"], coordGeral:"", coords:{c3:"u10"}, membros:["u10"], reuniao:"Domingos, 9h", desc:"Recepção nas missas." },
+    { id:"p7", nome:"Terço dos Homens", comunidades:["c4"], coordGeral:"", coords:{c4:"u8"}, membros:["u8"], reuniao:"Segundas, 19h30", desc:"Oração e partilha." },
+    { id:"p8", nome:"Pastoral do Batismo", comunidades:["par","c1","c2","c3","c4"], coordGeral:"u3", coords:{}, membros:["u3"], reuniao:"Quinzenal, sáb 16h", desc:"Preparação dos pais e padrinhos para o Batismo." }
   ];
 
   // ---------------- Catequese ----------------
@@ -246,11 +267,45 @@
     { id:"au8", usuario:"u8", acao:"Enviou documento", alvo:"Planilha de Dízimo 2026", u:"par", data:addDays(-4)+" 17:05" }
   ];
 
+  // ---------------- Missas: funções da escala ----------------
+  // define: quem define as pessoas desta função (perfil responsável)
+  const MISSA_FUNCOES = [
+    { id:"f_cel", nome:"Celebrante", define:"coord_liturgia", mult:false },
+    { id:"f_mus", nome:"Música", define:"coord_liturgia", mult:true },
+    { id:"f_leit", nome:"Leituras", define:"coord_liturgia", mult:true },
+    { id:"f_prec", nome:"Preces", define:"coord_liturgia", mult:true },
+    { id:"f_com", nome:"Comentarista", define:"coord_liturgia", mult:false },
+    { id:"f_coro", nome:"Coroinhas", define:"coord_liturgia", mult:true }
+  ];
+
+  // ---------------- Catequizandos ----------------
+  // responsavel: usuário (pai/mãe) que acompanha; turma: id de CATEQUESE
+  const CATEQUIZANDOS = [
+    { id:"cz1", nome:"Pedro Henrique Dias", u:"c1", turma:"t1", responsavel:"u8", nasc:"2015-03-10" },
+    { id:"cz2", nome:"Laura Martins", u:"c1", turma:"t1", responsavel:"u9", nasc:"2015-07-22" },
+    { id:"cz3", nome:"Gabriel Souza", u:"c2", turma:"t3", responsavel:"u5", nasc:"2014-11-02" },
+    { id:"cz4", nome:"Isabela Rocha", u:"c1", turma:"t2", responsavel:"u6", nasc:"2011-05-18" },
+    { id:"cz5", nome:"Lucas Vieira", u:"c3", turma:"t4", responsavel:"u10", nasc:"2008-09-30" }
+  ];
+
+  // ---------------- Batismos ----------------
+  const BATISMOS = [
+    { id:"b1", crianca:"Sofia Lima", nasc:"2026-02-14", u:"c2", pais:["u5"], padrinhos:["u8"],
+      docs:{residencia:true, batistero:false}, curso:diaMes(6), pagamento:false, dataBatismo:diaMes(21), status:"pendente" },
+    { id:"b2", crianca:"Miguel Souza", nasc:"2026-01-20", u:"c1", pais:["u4"], padrinhos:["u6"],
+      docs:{residencia:true, batistero:true}, curso:diaMes(6), pagamento:true, dataBatismo:diaMes(21), status:"confirmado" },
+    { id:"b3", crianca:"Helena Martins", nasc:"2025-12-01", u:"par", pais:["u8"], padrinhos:["u9"],
+      docs:{residencia:false, batistero:false}, curso:null, pagamento:false, dataBatismo:null, status:"pendente" }
+  ];
+
   function seed() {
+    const ambientes = AMBIENTES.map(a => ({ img:"", horario:{ini:"07:00",fim:"22:00"}, ...a }));
+    const eventos = EVENTOS.map(e => e.tipo === "missa" ? { escala:{}, ...e } : e);
     return {
-      unidades: UNIDADES, usuarios: USUARIOS, avisos: AVISOS, ambientes: AMBIENTES,
-      reservas: RESERVAS, eventos: EVENTOS, pastorais: PASTORAIS, catequese: CATEQUESE,
+      unidades: UNIDADES, usuarios: USUARIOS, avisos: AVISOS, ambientes,
+      reservas: RESERVAS, eventos, pastorais: PASTORAIS, catequese: CATEQUESE, catequizandos: CATEQUIZANDOS,
       projetos: PROJETOS, solicitacoes: SOLICITACOES, documentos: DOCUMENTOS, auditoria: AUDITORIA,
+      missaFuncoes: MISSA_FUNCOES, batismos: BATISMOS,
       permsOverride: {}
     };
   }

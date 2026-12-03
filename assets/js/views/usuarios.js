@@ -17,7 +17,7 @@
       </div>
       <div id="aba-body"></div>`;
     el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { aba = b.dataset.a; render(); });
-    const n = el.querySelector("#novo"); if (n) n.onclick = () => form();
+    const n = el.querySelector("#novo"); if (n) n.onclick = () => window.formUsuario(null, true, render);
     aba === "usuarios" ? renderUsuarios() : renderPermissoes();
   }
 
@@ -42,7 +42,7 @@
       <thead><tr><th>Usuário</th><th>Perfil</th><th>Unidades</th><th>Status</th><th></th></tr></thead>
       <tbody>${linhas}</tbody></table></div></div>`;
     body.querySelectorAll("[data-tg]").forEach(b => b.onclick = () => { const u = getUser(b.dataset.tg); u.ativo = !u.ativo; Store.save(); logAudit((u.ativo ? "Ativou" : "Desativou") + " usuário", u.nome); render(); });
-    body.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => form(getUser(b.dataset.ed)));
+    body.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => window.formUsuario(getUser(b.dataset.ed), true, render));
   }
 
   function renderPermissoes() {
@@ -86,29 +86,6 @@
       DB.permsOverride[perfilSel] = cur; Store.save(); logAudit("Alterou permissões", META.PERFIS[perfilSel].label);
       if (App.role === perfilSel) rerender(); else renderPermissoes();
     });
-  }
-
-  function form(u) {
-    const ed = !!u;
-    const body = `
-      <label class="field"><span>Nome completo</span><input id="f-n" value="${ed ? u.nome : ""}" /></label>
-      <label class="field"><span>E-mail</span><input type="email" id="f-e" value="${ed ? u.email : ""}" placeholder="nome@saoluis.org" /></label>
-      <div class="grid-2">
-        <label class="field"><span>Perfil</span><select id="f-p">${Object.keys(META.PERFIS).map(r => `<option value="${r}" ${ed && u.perfil === r ? "selected" : ""}>${META.PERFIS[r].label}</option>`).join("")}</select></label>
-        <label class="field"><span>Unidade principal</span><select id="f-u">${DB.unidades.map(x => `<option value="${x.id}" ${ed && u.vinculos[0] && u.vinculos[0].u === x.id ? "selected" : ""}>${x.nome}</option>`).join("")}</select></label>
-      </div>
-      <p class="tiny muted-3">${ed ? "" : "Na versão com backend, o convite é enviado por e-mail e o usuário define a senha (ou entra via Google)."}</p>`;
-    openModal(ed ? "Editar usuário" : "Novo usuário", body, `<button class="btn ghost" data-x>Cancelar</button><button class="btn" data-s>${ed ? "Salvar" : "Convidar"}</button>`);
-    const m = document.getElementById("modal");
-    m.querySelector("[data-x]").onclick = closeModal;
-    m.querySelector("[data-s]").onclick = () => {
-      const n = m.querySelector("#f-n").value.trim(), e = m.querySelector("#f-e").value.trim();
-      if (!n || !e) return toast("Informe nome e e-mail.", "err");
-      const perfil = m.querySelector("#f-p").value, un = m.querySelector("#f-u").value;
-      if (ed) { u.nome = n; u.email = e; u.perfil = perfil; u.vinculos = [{ u: un, p: perfil }]; logAudit("Editou usuário", n); }
-      else { DB.usuarios.push({ id: Store.id("u"), nome: n, email: e, perfil, ativo: true, vinculos: [{ u: un, p: perfil }] }); logAudit("Criou usuário", n); }
-      Store.save(); toast("Salvo.", "ok"); closeModal(); render();
-    };
   }
 
   render();
