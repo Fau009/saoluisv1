@@ -1,8 +1,82 @@
 /* Missas & Escalas — escala com busca de usuários, leituras/preces ordenadas e Salmo. */
+
+// Editor de escala reutilizável (usado em Missas e no detalhe do Calendário).
+window.abrirEscalaMissa = function (evId, onSaved) {
+  const ev = DB.eventos.find(x => x.id === evId); if (!ev) return;
+  const funcoes = () => DB.missaFuncoes || [];
+  const podeEscalar = can("editar", "missas");
+  const igrejaDe = (uid) => (DB.ambientes.find(a => a.u === uid && a.igreja) || {}).nome || "Igreja";
+  const draft = {}; funcoes().forEach(f => draft[f.id] = [...((ev.escala && ev.escala[f.id]) || [])]);
+  const comu = (ev.us || [])[0];
+
+  const blocos = funcoes().map(f => `
+    <div class="esc-bloco" data-fb="${f.id}">
+      <div class="spread" style="align-items:baseline"><h4 style="font-size:13px;margin:0;color:var(--ink-2)">${f.nome}</h4>
+        ${f.mult ? `<span class="tiny muted-3">até 20 ${f.ordenada ? "· arraste para ordenar" : ""}</span>` : `<span class="tiny muted-3">um nome</span>`}</div>
+      <div class="esc-chips" data-f="${f.id}"></div>
+      ${podeEscalar ? `<div style="position:relative"><input class="esc-inp" data-f="${f.id}" placeholder="Buscar pessoa…" autocomplete="off" />
+        <div class="esc-res" data-fr="${f.id}"></div></div>` : ""}
+    </div>`).join("");
+
+  openModal("Escala — " + ev.titulo, `
+    <p class="small muted" style="margin-top:0">${fmtDataLonga(ev.data)} · ${ev.ini} · ${igrejaDe(comu)} (${unidade(comu).curto})</p>
+    ${blocos}`,
+    podeEscalar ? `<button class="btn ghost" data-x>Fechar</button><button class="btn" data-s>Salvar escala</button>` : `<button class="btn ghost" data-x>Fechar</button>`, true);
+  const m = document.getElementById("modal");
+
+  const labelDe = (f, i, n) => (f.ordenada && n > 1) ? `${i + 1}ª ${f.sing || f.nome}` : "";
+  function renderChips(fid) {
+    const f = funcoes().find(x => x.id === fid); const arr = draft[fid];
+    const box = m.querySelector(`.esc-chips[data-f="${fid}"]`);
+    box.innerHTML = arr.map((uid, i) => {
+      const lab = labelDe(f, i, arr.length);
+      return `<span class="esc-chip" ${f.ordenada ? 'draggable="true"' : ""} data-uid="${uid}" data-i="${i}">
+        ${lab ? `<span class="esc-lab">${lab}</span>` : ""}${nome(uid)}
+        ${podeEscalar ? `<button data-rm="${uid}" title="Remover">${ic("x")}</button>` : ""}</span>`;
+    }).join("") || `<span class="tiny muted-3">Ninguém definido.</span>`;
+    if (!podeEscalar) return;
+    box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { draft[fid] = draft[fid].filter(x => x !== b.dataset.rm); renderChips(fid); });
+    if (f.ordenada) {
+      let di = null;
+      box.querySelectorAll(".esc-chip").forEach(ch => {
+        ch.addEventListener("dragstart", () => { di = +ch.dataset.i; ch.classList.add("drag"); });
+        ch.addEventListener("dragend", () => ch.classList.remove("drag"));
+        ch.addEventListener("dragover", e => e.preventDefault());
+        ch.addEventListener("drop", e => { e.preventDefault(); const ti = +ch.dataset.i; if (di == null || di === ti) return; const a = draft[fid]; const [mv] = a.splice(di, 1); a.splice(ti, 0, mv); renderChips(fid); });
+      });
+    }
+  }
+  function wireSearch(fid) {
+    const f = funcoes().find(x => x.id === fid);
+    const inp = m.querySelector(`.esc-inp[data-f="${fid}"]`); const res = m.querySelector(`.esc-res[data-fr="${fid}"]`);
+    if (!inp) return;
+    const close = () => { res.style.display = "none"; res.innerHTML = ""; };
+    inp.oninput = () => {
+      const t = inp.value.trim().toLowerCase(); if (!t) return close();
+      const matches = DB.usuarios.filter(u => u.ativo && u.nome.toLowerCase().includes(t) && !draft[fid].includes(u.id)).slice(0, 8);
+      res.innerHTML = matches.length ? matches.map(u => `<div class="esc-op" data-add="${u.id}">${nome(u.id)} <span class="tiny muted-3">${(u.comunidades || []).map(c => unidade(c).curto).join(", ")}</span></div>`).join("") : `<div class="esc-op muted-3">Nenhum usuário</div>`;
+      res.style.display = "block";
+      res.querySelectorAll("[data-add]").forEach(o => o.onclick = () => {
+        if (!f.mult) draft[fid] = [o.dataset.add];
+        else { if (draft[fid].length >= 20) return toast("Máximo de 20 pessoas.", "err"); draft[fid].push(o.dataset.add); }
+        inp.value = ""; close(); renderChips(fid);
+      });
+    };
+    inp.onblur = () => setTimeout(close, 180);
+  }
+  funcoes().forEach(f => { renderChips(f.id); wireSearch(f.id); });
+  m.querySelector("[data-x]").onclick = closeModal;
+  const s = m.querySelector("[data-s]");
+  if (s) s.onclick = () => {
+    const esc = {}; funcoes().forEach(f => { if (draft[f.id].length) esc[f.id] = draft[f.id]; });
+    ev.escala = esc; Store.save(); logAudit("Definiu escala de missa", ev.titulo + " — " + fmtData(ev.data));
+    toast("Escala salva.", "ok"); closeModal(); if (onSaved) onSaved();
+  };
+};
+
 (window.Views = window.Views || {}).missas = function (el) {
   window.setTitle("Missas & Escalas", "Escala litúrgica das celebrações");
   const HOJE = new Date().toISOString().slice(0, 10);
-  const pad = n => String(n).padStart(2, "0");
   const funcoes = () => DB.missaFuncoes || [];
   const podeEscalar = can("editar", "missas");
   const podeConfig = can("admin", "missas");
@@ -41,81 +115,9 @@
         </div>
       </div>
       ${lista.length ? `<div class="grid-cards">${cards}</div>` : "<div class='empty'>" + ic("chalice") + "<p>Nenhuma missa futura nesta unidade.</p></div>"}`;
-    el.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => escala(b.dataset.esc));
+    el.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => window.abrirEscalaMissa(b.dataset.esc, render));
     const c = el.querySelector("#cfg"); if (c) c.onclick = () => config();
     const n = el.querySelector("#nova"); if (n) n.onclick = () => novaMissa();
-  }
-
-  // ---------- Editor de escala (busca + chips + ordenação) ----------
-  function escala(evId) {
-    const ev = DB.eventos.find(x => x.id === evId);
-    const draft = {}; (funcoes()).forEach(f => draft[f.id] = [...((ev.escala && ev.escala[f.id]) || [])]);
-    const comu = (ev.us || [])[0];
-
-    const blocos = funcoes().map(f => `
-      <div class="esc-bloco" data-fb="${f.id}">
-        <div class="spread" style="align-items:baseline"><h4 style="font-size:13px;margin:0;color:var(--ink-2)">${f.nome}</h4>
-          ${f.mult ? `<span class="tiny muted-3">até 20 ${f.ordenada ? "· arraste para ordenar" : ""}</span>` : `<span class="tiny muted-3">um nome</span>`}</div>
-        <div class="esc-chips" data-f="${f.id}"></div>
-        ${podeEscalar ? `<div style="position:relative"><input class="esc-inp" data-f="${f.id}" placeholder="Buscar pessoa…" autocomplete="off" />
-          <div class="esc-res" data-fr="${f.id}"></div></div>` : ""}
-      </div>`).join("");
-
-    openModal("Escala — " + ev.titulo, `
-      <p class="small muted" style="margin-top:0">${fmtDataLonga(ev.data)} · ${ev.ini} · ${igrejaDe(comu)} (${unidade(comu).curto})</p>
-      ${blocos}`,
-      podeEscalar ? `<button class="btn ghost" data-x>Fechar</button><button class="btn" data-s>Salvar escala</button>` : `<button class="btn ghost" data-x>Fechar</button>`, true);
-    const m = document.getElementById("modal");
-
-    const labelDe = (f, i, n) => (f.ordenada && n > 1) ? `${i + 1}ª ${f.sing || f.nome}` : "";
-    function renderChips(fid) {
-      const f = funcoes().find(x => x.id === fid); const arr = draft[fid];
-      const box = m.querySelector(`.esc-chips[data-f="${fid}"]`);
-      box.innerHTML = arr.map((uid, i) => {
-        const lab = labelDe(f, i, arr.length);
-        return `<span class="esc-chip" ${f.ordenada ? 'draggable="true"' : ""} data-uid="${uid}" data-i="${i}">
-          ${lab ? `<span class="esc-lab">${lab}</span>` : ""}${nome(uid)}
-          ${podeEscalar ? `<button data-rm="${uid}" title="Remover">${ic("x")}</button>` : ""}</span>`;
-      }).join("") || `<span class="tiny muted-3">Ninguém definido.</span>`;
-      if (!podeEscalar) return;
-      box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { draft[fid] = draft[fid].filter(x => x !== b.dataset.rm); renderChips(fid); });
-      if (f.ordenada) {
-        let di = null;
-        box.querySelectorAll(".esc-chip").forEach(ch => {
-          ch.addEventListener("dragstart", () => { di = +ch.dataset.i; ch.classList.add("drag"); });
-          ch.addEventListener("dragend", () => ch.classList.remove("drag"));
-          ch.addEventListener("dragover", e => e.preventDefault());
-          ch.addEventListener("drop", e => { e.preventDefault(); const ti = +ch.dataset.i; if (di == null || di === ti) return; const arr2 = draft[fid]; const [mv] = arr2.splice(di, 1); arr2.splice(ti, 0, mv); renderChips(fid); });
-        });
-      }
-    }
-    function wireSearch(fid) {
-      const f = funcoes().find(x => x.id === fid);
-      const inp = m.querySelector(`.esc-inp[data-f="${fid}"]`); const res = m.querySelector(`.esc-res[data-fr="${fid}"]`);
-      if (!inp) return;
-      const close = () => { res.style.display = "none"; res.innerHTML = ""; };
-      inp.oninput = () => {
-        const t = inp.value.trim().toLowerCase(); if (!t) return close();
-        const matches = DB.usuarios.filter(u => u.ativo && u.nome.toLowerCase().includes(t) && !draft[fid].includes(u.id)).slice(0, 8);
-        res.innerHTML = matches.length ? matches.map(u => `<div class="esc-op" data-add="${u.id}">${nome(u.id)} <span class="tiny muted-3">${(u.comunidades || []).map(c => unidade(c).curto).join(", ")}</span></div>`).join("") : `<div class="esc-op muted-3">Nenhum usuário</div>`;
-        res.style.display = "block";
-        res.querySelectorAll("[data-add]").forEach(o => o.onclick = () => {
-          if (!f.mult) draft[fid] = [o.dataset.add];
-          else { if (draft[fid].length >= 20) return toast("Máximo de 20 pessoas.", "err"); draft[fid].push(o.dataset.add); }
-          inp.value = ""; close(); renderChips(fid);
-        });
-      };
-      inp.onblur = () => setTimeout(close, 180);
-    }
-    funcoes().forEach(f => { renderChips(f.id); wireSearch(f.id); });
-
-    m.querySelector("[data-x]").onclick = closeModal;
-    const s = m.querySelector("[data-s]");
-    if (s) s.onclick = () => {
-      const esc = {}; funcoes().forEach(f => { if (draft[f.id].length) esc[f.id] = draft[f.id]; });
-      ev.escala = esc; Store.save(); logAudit("Definiu escala de missa", ev.titulo + " — " + fmtData(ev.data));
-      toast("Escala salva.", "ok"); closeModal(); render();
-    };
   }
 
   function novaMissa() {

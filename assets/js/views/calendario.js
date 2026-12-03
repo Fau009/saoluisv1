@@ -96,7 +96,8 @@
       partHTML = `<h4 style="font-size:13px;margin:14px 0 6px;color:var(--ink-2)">Participação de grupos</h4>
         <div class="row wrap" style="gap:6px">${e.participacoes.map(pid => { const p = DB.pastorais.find(x => x.id === pid); return `<span class="badge gold">${ic("users","")} ${p ? p.nome : pid}</span>`; }).join("")}</div>`;
     }
-    const foot = `${podeParticipacao() ? `<button class="btn ghost" data-part>${ic("users")} Registrar participação</button>` : ""}${podeCancelar(e) ? `<button class="btn danger" data-del>Cancelar/Excluir</button>` : ""}`;
+    const podeEscala = e.tipo === "missa" && can("editar", "missas");
+    const foot = `${podeEscala ? `<button class="btn ghost" data-esc>${ic("chalice")} Editar escala</button>` : ""}${podeParticipacao() ? `<button class="btn ghost" data-part>${ic("users")} Registrar participação</button>` : ""}${podeCancelar(e) ? `<button class="btn danger" data-del>Cancelar/Excluir</button>` : ""}`;
     openModal(e.titulo, `
       <div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge" style="background:${t.cor}1a;color:${t.cor}">${t.label}</span>${us}</div>
       <div class="stack" style="gap:10px">
@@ -112,6 +113,8 @@
     }, "Cancelar evento");
     const pb = m.querySelector("[data-part]");
     if (pb) pb.onclick = () => participacao(e);
+    const eb = m.querySelector("[data-esc]");
+    if (eb) eb.onclick = () => window.abrirEscalaMissa(e.id, () => { detalhe(e.id); render(); });
   }
 
   function participacao(e) {
