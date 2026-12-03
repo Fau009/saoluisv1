@@ -1,0 +1,128 @@
+/* Calendário paroquial — visão mês, tipos de evento, filtro por unidade. */
+(window.Views = window.Views || {}).calendario = function (el) {
+  window.setTitle("Calendário", "Celebrações e atividades");
+  const MESL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const hoje = new Date();
+  let ano = hoje.getFullYear(), mes = hoje.getMonth();
+  let tipoFiltro = "";
+  const pad = n => String(n).padStart(2, "0");
+
+  function eventosDoMes() {
+    const pre = `${ano}-${pad(mes + 1)}-`;
+    return DB.eventos.filter(e => inUnit(e) && e.data.startsWith(pre) && (!tipoFiltro || e.tipo === tipoFiltro));
+  }
+
+  function render() {
+    const prim = new Date(ano, mes, 1).getDay();
+    const dias = new Date(ano, mes + 1, 0).getDate();
+    const hojeIso = new Date().toISOString().slice(0, 10);
+    const evs = eventosDoMes();
+    const porDia = {};
+    evs.forEach(e => (porDia[+e.data.slice(8, 10)] = porDia[+e.data.slice(8, 10)] || []).push(e));
+
+    let cells = "";
+    for (let i = 0; i < prim; i++) cells += `<div class="cal-cell off"></div>`;
+    for (let d = 1; d <= dias; d++) {
+      const iso = `${ano}-${pad(mes + 1)}-${pad(d)}`;
+      const list = (porDia[d] || []).sort((a, b) => a.ini.localeCompare(b.ini));
+      const evHTML = list.slice(0, 3).map(e => {
+        const t = META.TIPO_EVENTO[e.tipo] || { cor: "#888", label: e.tipo };
+        return `<div class="cal-ev" style="background:${t.cor}1a;color:${t.cor}" data-ev="${e.id}">${e.ini} ${e.titulo}</div>`;
+      }).join("");
+      const mais = list.length > 3 ? `<div class="tiny muted-3" style="margin-top:2px;cursor:pointer" data-dia="${d}">+${list.length - 3} mais</div>` : "";
+      cells += `<div class="cal-cell ${iso === hojeIso ? "today" : ""}"><div class="dnum">${d}</div>${evHTML}${mais}</div>`;
+    }
+
+    const legenda = Object.keys(META.TIPO_EVENTO).filter(t => evs.some(e => e.tipo === t)).map(t => {
+      const o = META.TIPO_EVENTO[t];
+      return `<span class="pill ${tipoFiltro === t ? "on" : ""}" data-tipo="${t}"><span class="u-dot" style="width:9px;height:9px;border-radius:50%;background:${o.cor}"></span>${o.label}</span>`;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="page-head spread">
+        <div><h2>Calendário</h2><p>${App.unidadeId === "all" ? "Todas as unidades" : unidade(App.unidadeId).nome}.</p></div>
+        ${can("criar", "calendario") ? `<button class="btn" id="novo-ev">${ic("plus")} Novo evento</button>` : ""}
+      </div>
+      <div class="card" style="margin-bottom:14px"><div class="card-b">
+        <div class="spread">
+          <div class="row">
+            <button class="icon-btn" id="prev">${ic("back")}</button>
+            <strong style="font-size:16px;min-width:160px;text-align:center">${MESL[mes]} ${ano}</strong>
+            <button class="icon-btn" id="next" style="transform:scaleX(-1)">${ic("back")}</button>
+            <button class="btn ghost small" id="hoje">Hoje</button>
+          </div>
+          <div class="row wrap" style="gap:6px">
+            ${tipoFiltro ? `<span class="pill on" data-tipo="">Limpar filtro ${ic("x","")}</span>` : ""}
+            ${legenda}
+          </div>
+        </div>
+      </div></div>
+      <div class="cal">
+        <div class="cal-head">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(d => `<div>${d}</div>`).join("")}</div>
+        <div class="cal-grid">${cells}</div>
+      </div>`;
+
+    el.querySelector("#prev").onclick = () => { mes--; if (mes < 0) { mes = 11; ano--; } render(); };
+    el.querySelector("#next").onclick = () => { mes++; if (mes > 11) { mes = 0; ano++; } render(); };
+    el.querySelector("#hoje").onclick = () => { ano = hoje.getFullYear(); mes = hoje.getMonth(); render(); };
+    const nv = el.querySelector("#novo-ev"); if (nv) nv.onclick = () => form();
+    el.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => { tipoFiltro = b.dataset.tipo; render(); });
+    el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => detalhe(b.dataset.ev));
+    el.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => diaLista(+b.dataset.dia, porDia[+b.dataset.dia] || []));
+  }
+
+  function detalhe(id) {
+    const e = DB.eventos.find(x => x.id === id); const t = META.TIPO_EVENTO[e.tipo] || { label: e.tipo, cor: "#888" };
+    const us = (e.us || [e.u]).map(u => `<span class="badge" style="background:${unidade(u).cor}1a;color:${unidade(u).cor}">${unidade(u).curto}</span>`).join(" ");
+    openModal(e.titulo, `
+      <div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge" style="background:${t.cor}1a;color:${t.cor}">${t.label}</span>${us}</div>
+      <div class="stack" style="gap:10px">
+        <div class="row">${ic("calendar")} <span>${fmtDataLonga(e.data)}</span></div>
+        <div class="row">${ic("clock")} <span>${e.ini}${e.fim ? "–" + e.fim : ""}</span></div>
+        ${e.local ? `<div class="row">${ic("pin")} <span>${e.local}</span></div>` : ""}
+        ${e.desc ? `<p class="muted">${e.desc}</p>` : ""}
+      </div>`,
+      can("excluir", "calendario") && e.id.startsWith("ev_x") === false ? "" : (can("excluir", "calendario") ? `<button class="btn danger" data-del>Excluir</button>` : ""));
+    const m = document.getElementById("modal"); const dl = m.querySelector("[data-del]");
+    if (dl) dl.onclick = () => { DB.eventos = DB.eventos.filter(x => x.id !== id); Store.save(); logAudit("Excluiu evento", e.titulo); toast("Evento removido.", "ok"); closeModal(); render(); };
+  }
+
+  function diaLista(d, list) {
+    const corpo = list.sort((a, b) => a.ini.localeCompare(b.ini)).map(e => {
+      const t = META.TIPO_EVENTO[e.tipo] || { cor: "#888", label: e.tipo };
+      return `<div class="slot"><span class="time">${e.ini}</span><div class="grow"><div style="font-weight:600">${e.titulo}</div><div class="tiny muted-3">${t.label}${e.local ? " · " + e.local : ""}</div></div></div>`;
+    }).join("");
+    openModal(`${d} de ${MESL[mes]}`, corpo);
+  }
+
+  function form() {
+    const us = App.unidadeId === "all" ? DB.unidades : DB.unidades.filter(u => u.id === App.unidadeId);
+    const body = `
+      <label class="field"><span>Título</span><input id="f-t" placeholder="Ex.: Missa de formatura" /></label>
+      <div class="grid-2">
+        <label class="field"><span>Tipo</span><select id="f-tipo">${Object.keys(META.TIPO_EVENTO).map(k => `<option value="${k}">${META.TIPO_EVENTO[k].label}</option>`).join("")}</select></label>
+        <label class="field"><span>Data</span><input type="date" id="f-d" value="${ano}-${pad(mes + 1)}-${pad(Math.min(hoje.getDate(), new Date(ano, mes + 1, 0).getDate()))}" /></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Início</span><input type="time" id="f-i" value="19:00" /></label>
+        <label class="field"><span>Término (opcional)</span><input type="time" id="f-f" /></label>
+      </div>
+      <label class="field"><span>Local</span><input id="f-l" placeholder="Opcional" /></label>
+      <label class="field"><span>Unidades</span></label>
+      <div class="checks">${us.map(u => `<label><input type="checkbox" value="${u.id}" ${(App.unidadeId === u.id) ? "checked" : ""}> ${u.nome}</label>`).join("")}</div>`;
+    openModal("Novo evento", body, `<button class="btn ghost" data-x>Cancelar</button><button class="btn" data-s>Adicionar</button>`);
+    const m = document.getElementById("modal");
+    m.querySelector("[data-x]").onclick = closeModal;
+    m.querySelector("[data-s]").onclick = () => {
+      const t = m.querySelector("#f-t").value.trim();
+      const us2 = [...m.querySelectorAll(".checks input:checked")].map(i => i.value);
+      if (!t) return toast("Informe o título.", "err");
+      if (!us2.length) return toast("Selecione ao menos uma unidade.", "err");
+      DB.eventos.push({ id: Store.id("ev"), us: us2, tipo: m.querySelector("#f-tipo").value, titulo: t,
+        data: m.querySelector("#f-d").value, ini: m.querySelector("#f-i").value, fim: m.querySelector("#f-f").value, local: m.querySelector("#f-l").value.trim(), desc: "" });
+      Store.save(); logAudit("Criou evento", t); toast("Evento adicionado.", "ok"); closeModal(); render();
+    };
+  }
+
+  render();
+};
