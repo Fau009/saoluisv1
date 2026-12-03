@@ -3,7 +3,7 @@
    Tudo roda no navegador — nenhuma informação sai do dispositivo.
    ============================================================ */
 (function () {
-  const KEY = "saoluis_db_v5";
+  const KEY = "saoluis_db_v6";
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -188,7 +188,7 @@
   [
     { us:["par","c1","c2","c3","c4"], tipo:"festa", titulo:"Festa do Padroeiro", data:diaMes(15), ini:"10:00", local:"Matriz" },
     { us:["par"], tipo:"reuniao", titulo:"Conselho Pastoral Paroquial", data:addDays(5), ini:"20:00", local:"Sala de Reuniões" },
-    { us:["c1"], tipo:"catequese", titulo:"Catequese — Eucaristia", data:addDays(2), ini:"14:00", local:"Sala de Catequese 1" },
+    { us:["c1"], tipo:"catequese", titulo:"Catequese — Eucaristia", data:addDays(2), ini:"14:00", local:"Sala de Catequese 1", turma:"t1" },
     { us:["par"], tipo:"batizado", titulo:"Batizados do mês", data:diaMes(21), ini:"16:00", local:"Matriz" },
     { us:["c3"], tipo:"evento", titulo:"Encontro de Jovens", data:addDays(4), ini:"19:30", local:"Salão Santa Clara" },
     { us:["c2"], tipo:"evento", titulo:"Bazar beneficente", data:addDays(1), ini:"09:00", local:"Salão São Francisco" },
@@ -306,7 +306,13 @@
 
   function seed() {
     const ambientes = AMBIENTES.map(a => ({ img:"", horario:{ini:"07:00",fim:"22:00"}, ...a }));
-    const eventos = EVENTOS.map(e => e.tipo === "missa" ? { escala:{}, ...e } : e);
+    const eventos = EVENTOS.map(e => e.tipo === "missa" ? { escala: {}, ...e } : { ...e });
+    // demo: escala preenchida nas próximas missas e uma participação de pastoral
+    const missasFut = eventos.filter(e => e.tipo === "missa").sort((a, b) => (a.data + a.ini).localeCompare(b.data + b.ini));
+    if (missasFut[0]) missasFut[0].escala = { f_cel: ["u1"], f_mus: ["u8"], f_leit: ["u6"], f_coro: ["u7"] };
+    if (missasFut[1]) missasFut[1].escala = { f_cel: ["u1"], f_leit: ["u9"], f_prec: ["u6"] };
+    const reuniaoEv = eventos.find(e => e.tipo === "reuniao");
+    if (reuniaoEv) reuniaoEv.participacoes = ["p1"];
     return {
       unidades: UNIDADES, usuarios: USUARIOS, avisos: AVISOS, ambientes,
       reservas: RESERVAS, eventos, pastorais: PASTORAIS, catequese: CATEQUESE, catequizandos: CATEQUIZANDOS,

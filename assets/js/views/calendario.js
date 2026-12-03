@@ -71,9 +71,25 @@
     el.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => diaLista(+b.dataset.dia, porDia[+b.dataset.dia] || []));
   }
 
+  const podeParticipacao = () => can("editar", "calendario") || ["admin_plataforma", "admin_paroquial", "paroco", "coord_comunidade", "coord_pastoral"].includes(App.role);
+
   function detalhe(id) {
     const e = DB.eventos.find(x => x.id === id); const t = META.TIPO_EVENTO[e.tipo] || { label: e.tipo, cor: "#888" };
     const us = (e.us || [e.u]).map(u => `<span class="badge" style="background:${unidade(u).cor}1a;color:${unidade(u).cor}">${unidade(u).curto}</span>`).join(" ");
+    // escala (missa)
+    let escalaHTML = "";
+    if (e.tipo === "missa" && e.escala && Object.keys(e.escala).length) {
+      escalaHTML = `<h4 style="font-size:13px;margin:14px 0 6px;color:var(--ink-2)">Escala litúrgica</h4>` +
+        (DB.missaFuncoes || []).filter(f => (e.escala[f.id] || []).length).map(f =>
+          `<div class="mb-row"><span class="grow"><strong>${f.nome}</strong></span><span class="small">${(e.escala[f.id] || []).map(nome).join(", ")}</span></div>`).join("");
+    }
+    // participações (pastorais associadas)
+    let partHTML = "";
+    if ((e.participacoes || []).length) {
+      partHTML = `<h4 style="font-size:13px;margin:14px 0 6px;color:var(--ink-2)">Participação de grupos</h4>
+        <div class="row wrap" style="gap:6px">${e.participacoes.map(pid => { const p = DB.pastorais.find(x => x.id === pid); return `<span class="badge gold">${ic("users","")} ${p ? p.nome : pid}</span>`; }).join("")}</div>`;
+    }
+    const foot = `${podeParticipacao() ? `<button class="btn ghost" data-part>${ic("users")} Registrar participação</button>` : ""}${can("excluir", "calendario") ? `<button class="btn danger" data-del>Excluir</button>` : ""}`;
     openModal(e.titulo, `
       <div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge" style="background:${t.cor}1a;color:${t.cor}">${t.label}</span>${us}</div>
       <div class="stack" style="gap:10px">
@@ -81,10 +97,29 @@
         <div class="row">${ic("clock")} <span>${e.ini}${e.fim ? "–" + e.fim : ""}</span></div>
         ${e.local ? `<div class="row">${ic("pin")} <span>${e.local}</span></div>` : ""}
         ${e.desc ? `<p class="muted">${e.desc}</p>` : ""}
-      </div>`,
-      can("excluir", "calendario") && e.id.startsWith("ev_x") === false ? "" : (can("excluir", "calendario") ? `<button class="btn danger" data-del>Excluir</button>` : ""));
-    const m = document.getElementById("modal"); const dl = m.querySelector("[data-del]");
+      </div>${escalaHTML}${partHTML}`, foot);
+    const m = document.getElementById("modal");
+    const dl = m.querySelector("[data-del]");
     if (dl) dl.onclick = () => { DB.eventos = DB.eventos.filter(x => x.id !== id); Store.save(); logAudit("Excluiu evento", e.titulo); toast("Evento removido.", "ok"); closeModal(); render(); };
+    const pb = m.querySelector("[data-part]");
+    if (pb) pb.onclick = () => participacao(e);
+  }
+
+  function participacao(e) {
+    const alvoUs = e.us || [e.u];
+    let ps = DB.pastorais.filter(p => (p.comunidades || []).some(c => alvoUs.includes(c)));
+    if (!ps.length) ps = DB.pastorais;
+    const sel = new Set(e.participacoes || []);
+    openModal("Registrar participação — " + e.titulo, `
+      <p class="small muted" style="margin-top:0">Associe grupos/pastorais a esta atividade. Todos os membros verão o compromisso no painel pessoal deles.</p>
+      <div class="checks">${ps.map(p => `<label><input type="checkbox" class="pck" value="${p.id}" ${sel.has(p.id) ? "checked" : ""}> ${p.nome} <span class="tiny muted-3">(${(p.membros || []).length} membros)</span></label>`).join("")}</div>`,
+      `<button class="btn ghost" data-x>Cancelar</button><button class="btn" data-s>Salvar</button>`);
+    const m = document.getElementById("modal");
+    m.querySelector("[data-x]").onclick = () => detalhe(e.id);
+    m.querySelector("[data-s]").onclick = () => {
+      e.participacoes = [...m.querySelectorAll(".pck:checked")].map(c => c.value);
+      Store.save(); logAudit("Registrou participação", e.titulo); toast("Participação registrada.", "ok"); detalhe(e.id); render();
+    };
   }
 
   function diaLista(d, list) {

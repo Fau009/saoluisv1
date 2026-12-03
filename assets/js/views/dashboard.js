@@ -95,6 +95,34 @@
     return `<div class="card"><div class="card-h"><h3>${titulo}</h3>${acao || ""}</div><div class="card-b">${corpo}</div></div>`;
   }
 
+  // ---- Meus compromissos (o que é meu: direto e indireto) ----
+  function compromissosDe(uid) {
+    const out = [];
+    DB.eventos.forEach(e => {
+      if (e.data < HOJE) return;
+      if (e.tipo === "missa" && e.escala) {
+        const fs = Object.keys(e.escala).filter(fid => (e.escala[fid] || []).includes(uid));
+        if (fs.length) { out.push({ e, motivo: "Escala: " + fs.map(fid => (DB.missaFuncoes.find(f => f.id === fid) || {}).nome || fid).join(", "), tag: "Missa", cor: "#d9552b" }); return; }
+      }
+      if ((e.participacoes || []).length) {
+        const pid = (e.participacoes || []).find(id => { const p = DB.pastorais.find(x => x.id === id); return p && (p.coordGeral === uid || Object.values(p.coords || {}).includes(uid) || (p.membros || []).includes(uid)); });
+        if (pid) { const p = DB.pastorais.find(x => x.id === pid); out.push({ e, motivo: "Pastoral: " + (p ? p.nome : ""), tag: "Pastoral", cor: "#6b3fa0" }); return; }
+      }
+      if (e.tipo === "catequese" && e.turma) {
+        const filho = DB.catequizandos.find(c => c.turma === e.turma && c.responsavel === uid);
+        if (filho) { out.push({ e, motivo: "Catequese de " + filho.nome.split(" ")[0], tag: "Família", cor: "#2f7d53" }); return; }
+      }
+    });
+    return out.sort((a, b) => (a.e.data + a.e.ini).localeCompare(b.e.data + b.e.ini));
+  }
+  const meus = compromissosDe(App.userId);
+  const meusHTML = meus.length ? meus.slice(0, 6).map(({ e, motivo, tag, cor }) =>
+    `<div class="item"><div class="ii" style="background:${cor}1a;color:${cor}">${ic("star")}</div>
+      <div class="grow"><div class="t">${e.titulo}</div><div class="s">${fmtDataLonga(e.data)} · ${e.ini} · ${motivo}</div></div>
+      <span class="badge" style="background:${cor}1a;color:${cor}">${tag}</span></div>`).join("")
+    : "<div class='empty'>Nada agendado diretamente para você no momento.</div>";
+  const meusCard = `<div class="card"><div class="card-h"><h3>${ic("star","")} Meus compromissos</h3><span class="badge gold">${meus.length}</span></div><div class="card-b">${meusHTML}</div></div>`;
+
   const u = getUser(App.userId);
   const ignora = ["pe.","pe","padre","pr.","pr","fr.","fr","dom","diác.","diac.","irmã","irma","irmão","irmao","são","sao"];
   const primeiroNome = (u.nome.split(/\s+/).find(w => !ignora.includes(w.toLowerCase())) || u.nome.split(" ")[0]);
@@ -104,6 +132,8 @@
       <p>${consolidado ? "Você está vendo a visão consolidada de toda a paróquia." : "Você está em " + unidade(App.unidadeId).nome + "."} Perfil: <strong>${META.PERFIS[App.role].label}</strong>.</p>
     </div>
     ${stats}
+    <div style="height:16px"></div>
+    ${meusCard}
     <div style="height:16px"></div>
     <div class="cols">
       <div class="stack">
